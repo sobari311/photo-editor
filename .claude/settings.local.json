@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__2821f720-1642-43c2-a045-01971ace4eaa__notion-create-pages",
+      "Bash(git init *)",
+      "Bash(git config *)",
+      "Bash(printf '.DS_Store\\\\n')",
+      "Bash(git add *)",
+      "Bash(git commit -m 'Photo Editor: WebGL 기반 사진 편집 웹앱 \\(슬라이더/곡선/레벨 + 레퍼런스 매칭\\) *)"
+    ]
+  }
+}
