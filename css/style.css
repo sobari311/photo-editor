@@ -54,9 +54,18 @@ body {
 #preview-area {
   flex: 1; position: relative; display: flex; flex-direction: column;
   align-items: center; justify-content: center; background: #101114; min-width: 0;
+  overflow: hidden;
 }
 #canvas-wrap { position: relative; max-width: 100%; max-height: 100%; display: flex; }
-#preview-canvas { max-width: 100%; max-height: calc(100vh - 110px); display: block; }
+#preview-canvas {
+  max-width: 100%; max-height: calc(100vh - 110px); display: block;
+  transform-origin: 0 0;
+}
+#preview-canvas.zooming { transition: transform .3s cubic-bezier(.2,.8,.2,1); }
+#crop-box.zooming {
+  transition: left .3s cubic-bezier(.2,.8,.2,1), top .3s cubic-bezier(.2,.8,.2,1),
+    width .3s cubic-bezier(.2,.8,.2,1), height .3s cubic-bezier(.2,.8,.2,1);
+}
 #drop-hint {
   position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
   z-index: 5;

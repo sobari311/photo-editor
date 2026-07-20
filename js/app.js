@@ -301,17 +301,23 @@ function loadImage(img) {
   updateGenerateButton();
 }
 
-// ---------------- 자르기 / 회전 ----------------
-const cropUI = { active: false, box: null, swapped: false };
+// ---------------- 자르기 / 회전 (아이폰식 라이브 미리보기) ----------------
+// rect: 자르기 세션 시작 시점의 표시 좌표(base px) 기준 선택 영역
+// t: 미리보기 캔버스에 적용하는 CSS 확대/이동 변환 — 손을 떼면 선택 영역이
+//    화면에 꽉 차게 줌되고, 적용 전까지는 박스를 넓혀 잘린 부분을 되살릴 수 있다.
+const cropUI = {
+  active: false, swapped: false,
+  srcW: 0, srcH: 0,
+  rect: null,
+  t: { s: 1, tx: 0, ty: 0 },
+};
 
 // 선택된 자르기 비율(가로/세로). null이면 자유 형태
 function currentCropRatio() {
   const sel = $('#crop-ratio').value;
   let r = null;
-  if (sel === 'orig') {
-    const wrap = $('#canvas-wrap');
-    r = wrap.clientWidth / wrap.clientHeight;
-  } else if (sel) {
+  if (sel === 'orig') r = cropUI.srcW / cropUI.srcH;
+  else if (sel) {
     const [a, b] = sel.split(':').map(Number);
     r = a / b;
   }
@@ -319,21 +325,66 @@ function currentCropRatio() {
   return r;
 }
 
+function applyViewTransform() {
+  const { s, tx, ty } = cropUI.t;
+  $('#preview-canvas').style.transform = `translate(${tx}px, ${ty}px) scale(${s})`;
+}
+
+function clearViewTransform() {
+  const cv = $('#preview-canvas');
+  cv.classList.remove('zooming');
+  cv.style.transform = '';
+  $('#crop-box').classList.remove('zooming');
+}
+
+function layoutCropBox() {
+  const { rect, t } = cropUI, el = $('#crop-box');
+  el.style.left = (rect.x * t.s + t.tx) + 'px';
+  el.style.top = (rect.y * t.s + t.ty) + 'px';
+  el.style.width = (rect.w * t.s) + 'px';
+  el.style.height = (rect.h * t.s) + 'px';
+}
+
+// 선택 영역이 화면에 꽉 차도록 부드럽게 줌
+let zoomTimer = null;
+function zoomToRect() {
+  const { rect, srcW, srcH } = cropUI;
+  const s = Math.min(srcW / rect.w, srcH / rect.h, 8);
+  cropUI.t = {
+    s,
+    tx: (srcW - rect.w * s) / 2 - rect.x * s,
+    ty: (srcH - rect.h * s) / 2 - rect.y * s,
+  };
+  $('#preview-canvas').classList.add('zooming');
+  $('#crop-box').classList.add('zooming');
+  applyViewTransform();
+  layoutCropBox();
+  clearTimeout(zoomTimer);
+  zoomTimer = setTimeout(() => {
+    $('#preview-canvas').classList.remove('zooming');
+    $('#crop-box').classList.remove('zooming');
+  }, 340);
+}
+
 function resetCropBox() {
-  const wrap = $('#canvas-wrap');
-  const W = wrap.clientWidth, H = wrap.clientHeight;
+  const { srcW, srcH } = cropUI;
   const r = currentCropRatio();
-  let w = W * 0.84, h = H * 0.84;
+  let w = srcW, h = srcH;
   if (r) {
     if (w / h > r) w = h * r; else h = w / r;
   }
-  cropUI.box = { x: (W - w) / 2, y: (H - h) / 2, w, h };
-  layoutCropBox();
+  cropUI.rect = { x: (srcW - w) / 2, y: (srcH - h) / 2, w, h };
+  zoomToRect();
 }
 
 function enterCrop() {
   if (!state.original || cropUI.active) return;
   cropUI.active = true;
+  const wrap = $('#canvas-wrap');
+  cropUI.srcW = wrap.clientWidth;
+  cropUI.srcH = wrap.clientHeight;
+  cropUI.t = { s: 1, tx: 0, ty: 0 };
+  applyViewTransform();
   $('#crop-overlay').classList.remove('hidden');
   $('#crop-toolbar').classList.remove('hidden');
   $('#btn-crop').classList.add('active-toggle');
@@ -342,15 +393,10 @@ function enterCrop() {
 
 function exitCrop() {
   cropUI.active = false;
+  clearViewTransform();
   $('#crop-overlay').classList.add('hidden');
   $('#crop-toolbar').classList.add('hidden');
   $('#btn-crop').classList.remove('active-toggle');
-}
-
-function layoutCropBox() {
-  const b = cropUI.box, el = $('#crop-box');
-  el.style.left = b.x + 'px'; el.style.top = b.y + 'px';
-  el.style.width = b.w + 'px'; el.style.height = b.h + 'px';
 }
 
 function bindCrop() {
@@ -363,25 +409,29 @@ function bindCrop() {
     drag = {
       mode: handle ? handle.dataset.h : 'move',
       sx: e.clientX, sy: e.clientY,
-      box: { ...cropUI.box },
+      rect: { ...cropUI.rect },
     };
+    // 드래그 중에는 줌 애니메이션 클래스 제거 (즉각 반응)
+    $('#preview-canvas').classList.remove('zooming');
+    $('#crop-box').classList.remove('zooming');
     overlay.setPointerCapture(e.pointerId);
     e.preventDefault();
   });
   overlay.addEventListener('pointermove', e => {
     if (!drag) return;
-    const wrap = $('#canvas-wrap');
-    const W = wrap.clientWidth, H = wrap.clientHeight;
-    const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
-    const b = { ...drag.box };
-    const MIN = 40;
+    const W = cropUI.srcW, H = cropUI.srcH;
+    // 화면 이동량 → base 좌표 이동량 (줌 배율 반영)
+    const dx = (e.clientX - drag.sx) / cropUI.t.s;
+    const dy = (e.clientY - drag.sy) / cropUI.t.s;
+    const b = { ...drag.rect };
+    const MIN = 40 / cropUI.t.s;
     const ratio = currentCropRatio();
     if (drag.mode === 'move') {
       b.x = Math.min(Math.max(0, b.x + dx), W - b.w);
       b.y = Math.min(Math.max(0, b.y + dy), H - b.h);
     } else if (ratio) {
       // 비율 고정 리사이즈: 반대편 코너를 기준점으로 고정
-      const ob = drag.box;
+      const ob = drag.rect;
       const east = drag.mode.includes('e'), north = drag.mode.includes('n');
       const maxW = east ? W - ob.x : ob.x + ob.w;
       const maxH = north ? ob.y + ob.h : H - ob.y;
@@ -399,22 +449,30 @@ function bindCrop() {
       if (drag.mode.includes('n')) { const ny = Math.min(Math.max(0, b.y + dy), b.y + b.h - MIN); b.h += b.y - ny; b.y = ny; }
       if (drag.mode.includes('s')) { b.h = Math.min(Math.max(MIN, b.h + dy), H - b.y); }
     }
-    cropUI.box = b;
+    cropUI.rect = b;
     layoutCropBox();
   });
-  overlay.addEventListener('pointerup', () => { drag = null; });
+  overlay.addEventListener('pointerup', () => {
+    if (!drag) return;
+    const changed = JSON.stringify(drag.rect) !== JSON.stringify(cropUI.rect);
+    drag = null;
+    if (changed) zoomToRect(); // 손을 떼면 선택 영역으로 줌 (아이폰식)
+  });
 
   $('#btn-crop-apply').addEventListener('click', () => {
-    const wrap = $('#canvas-wrap');
-    const b = cropUI.box;
-    const rect = {
-      x: b.x / wrap.clientWidth, y: b.y / wrap.clientHeight,
-      w: b.w / wrap.clientWidth, h: b.h / wrap.clientHeight,
+    const { rect, srcW, srcH } = cropUI;
+    const clamp01 = v => Math.min(1, Math.max(0, v));
+    const rectN = {
+      x: clamp01(rect.x / srcW), y: clamp01(rect.y / srcH),
+      w: clamp01(rect.w / srcW), h: clamp01(rect.h / srcH),
     };
-    state.ops.push({ type: 'crop', rect });
-    rebuildPreviewSource();
-    requestRender();
-    pushHistory();
+    // 전체 선택이면 자를 필요 없음
+    if (rect.w < srcW - 1 || rect.h < srcH - 1) {
+      state.ops.push({ type: 'crop', rect: rectN });
+      rebuildPreviewSource();
+      requestRender();
+      pushHistory();
+    }
     exitCrop();
   });
   $('#btn-crop-cancel').addEventListener('click', exitCrop);
