@@ -185,6 +185,13 @@ const SLIDERS = {
     ['vignette', '비네트', 0, 100],
     ['grain', '그레인', 0, 100],
   ],
+  tilt: [
+    ['tiltAmount', '흐림 강도', 0, 100],
+    ['tiltPos', '위치', 0, 100],
+    ['tiltWidth', '초점 폭', 2, 100],
+    ['tiltFeather', '경계', 0, 100],
+    ['tiltAngle', '각도', -90, 90],
+  ],
 };
 
 const sliderInputs = {};
@@ -193,18 +200,22 @@ function buildSliders() {
   for (const [group, defs] of Object.entries(SLIDERS)) {
     const wrap = $('#sliders-' + group);
     for (const [key, label, min, max] of defs) {
+      const initial = DEFAULT_PARAMS[key] ?? 0;
       const row = document.createElement('div');
       row.className = 'slider-row';
+      row.dataset.key = key;
       row.innerHTML = `
         <label title="더블클릭으로 초기화">${label}</label>
-        <input type="range" min="${min}" max="${max}" value="0" step="1">
-        <span class="val">0</span>`;
+        <input type="range" min="${min}" max="${max}" value="${initial}" step="1">
+        <span class="val">${initial}</span>`;
       const input = row.querySelector('input');
       const val = row.querySelector('.val');
       const setVal = v => {
         val.textContent = v;
-        val.classList.toggle('nz', Number(v) !== 0);
+        // 기본값과 다를 때만 강조
+        val.classList.toggle('nz', Number(v) !== initial);
       };
+      setVal(initial);
       input.addEventListener('input', () => {
         state.params[key] = Number(input.value);
         setVal(input.value);
@@ -212,9 +223,9 @@ function buildSliders() {
       });
       input.addEventListener('change', pushHistory);
       row.querySelector('label').addEventListener('dblclick', () => {
-        input.value = 0;
-        state.params[key] = 0;
-        setVal('0');
+        input.value = initial;
+        state.params[key] = initial;
+        setVal(initial);
         requestRender();
         pushHistory();
       });
@@ -259,14 +270,25 @@ function syncUIFromState() {
     if (s) {
       s.input.value = state.params[key];
       s.val.textContent = state.params[key];
-      s.val.classList.toggle('nz', Number(state.params[key]) !== 0);
+      s.val.classList.toggle('nz', Number(state.params[key]) !== (DEFAULT_PARAMS[key] ?? 0));
     }
   }
+  syncTiltShapeUI();
   for (const key of ['black', 'white', 'gamma']) {
     const s = sliderInputs['levels_' + key];
     if (s) { s.input.value = state.levels[key]; s.val.textContent = state.levels[key]; }
   }
   if (curvesWidget) curvesWidget.setCurves(state.curves);
+}
+
+// 틸트 모양(선형/원형) 세그먼트 + 각도 슬라이더 활성 상태 반영
+function syncTiltShapeUI() {
+  const radial = Number(state.params.tiltShape) === 1;
+  document.querySelectorAll('#tilt-shape .seg-btn').forEach(b => {
+    b.classList.toggle('active', (b.dataset.shape === '1') === radial);
+  });
+  const angleRow = document.querySelector('.slider-row[data-key="tiltAngle"]');
+  if (angleRow) angleRow.classList.toggle('disabled', radial);
 }
 
 // ---------------- 파일 열기 ----------------
@@ -741,6 +763,24 @@ function init() {
     requestRender();
     pushHistory();
   });
+  // 틸트 시프트: 모양 전환 / 초기화
+  document.querySelectorAll('#tilt-shape .seg-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.params.tiltShape = Number(btn.dataset.shape);
+      syncTiltShapeUI();
+      requestRender();
+      pushHistory();
+    });
+  });
+  $('#tilt-reset').addEventListener('click', () => {
+    for (const k of ['tiltAmount', 'tiltPos', 'tiltWidth', 'tiltFeather', 'tiltAngle', 'tiltShape']) {
+      state.params[k] = DEFAULT_PARAMS[k];
+    }
+    syncUIFromState();
+    requestRender();
+    pushHistory();
+  });
+
   $('#levels-reset').addEventListener('click', () => {
     state.levels = DEFAULT_LEVELS();
     syncUIFromState();

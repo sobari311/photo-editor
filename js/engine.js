@@ -28,6 +28,14 @@ uniform float u_sharpness;   // 0..1
 uniform float u_vignette;    // 0..1
 uniform float u_grain;       // 0..1
 uniform float u_bypass;      // 1.0이면 원본 표시
+// 틸트 시프트 (미니어처)
+uniform float u_tiltAmount;  // 0..1, 0이면 비활성
+uniform float u_tiltPos;     // 0..1, 초점 중심 위치
+uniform float u_tiltWidth;   // 0..1, 초점 영역 폭
+uniform float u_tiltFeather; // 0..1, 경계 부드러움
+uniform float u_tiltAngle;   // radians (선형일 때만)
+uniform float u_tiltShape;   // 0=선형, 1=원형
+uniform float u_aspect;      // width / height
 
 float lum(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
 
@@ -39,8 +47,7 @@ vec3 applyLUT(vec3 c) {
   return vec3(r, g, b);
 }
 
-vec3 adjust(vec2 uv) {
-  vec3 c = texture2D(u_image, uv).rgb;
+vec3 gradeColor(vec3 c) {
   // 노출
   c *= pow(2.0, u_exposure);
   // 화이트밸런스
@@ -64,8 +71,44 @@ vec3 adjust(vec2 uv) {
   return applyLUT(c);
 }
 
+vec3 adjust(vec2 uv) { return gradeColor(texture2D(u_image, uv).rgb); }
+
+// 픽셀이 초점에서 얼마나 벗어났는지 (0 = 선명, 1 = 최대 흐림)
+float tiltFactor(vec2 uv) {
+  if (u_tiltAmount < 0.001) return 0.0;
+  // 종횡비를 보정해 원형이 타원으로 찌그러지지 않게 한다
+  vec2 c = (uv - vec2(0.5)) * vec2(u_aspect, 1.0);
+  float d;
+  if (u_tiltShape > 0.5) {
+    d = length(c - vec2(0.0, u_tiltPos - 0.5));
+  } else {
+    vec2 n = vec2(sin(u_tiltAngle), cos(u_tiltAngle));
+    d = abs(dot(c, n) - (u_tiltPos - 0.5));
+  }
+  float halfW = u_tiltWidth * 0.5;
+  return smoothstep(halfW, halfW + max(u_tiltFeather, 0.02), d);
+}
+
 float rand(vec2 co) {
   return fract(sin(dot(co, vec2(12.9898, 78.233))) * 43758.5453);
+}
+
+// 보겔(황금각) 디스크 샘플링 — 실제 렌즈의 착란원에 가까운 균일 분포.
+// 반경은 이미지 높이 대비 비율이라 미리보기와 원본 저장의 결과가 같다.
+// 픽셀마다 각도를 흔들어(jitter) 규칙적인 고스팅을 미세 노이즈로 분산시킨다.
+vec3 blurRaw(vec2 uv, float f) {
+  float R = f * u_tiltAmount * 0.055;
+  if (R < 0.0006) return texture2D(u_image, uv).rgb;
+  float jitter = rand(uv * 137.0) * 6.2831853;
+  vec3 sum = vec3(0.0);
+  for (int i = 0; i < 32; i++) {
+    float fi = float(i) + 0.5;
+    float rr = sqrt(fi / 32.0) * R;
+    float a = fi * 2.39996323 + jitter;
+    vec2 off = vec2(cos(a) / u_aspect, sin(a)) * rr;
+    sum += texture2D(u_image, uv + off).rgb;
+  }
+  return sum / 32.0;
 }
 
 void main() {
@@ -73,15 +116,22 @@ void main() {
     gl_FragColor = vec4(texture2D(u_image, v_uv).rgb, 1.0);
     return;
   }
-  vec3 c = adjust(v_uv);
-  // 선명도 (언샤프 마스크)
-  if (u_sharpness > 0.001) {
-    vec3 sum = adjust(v_uv + vec2(u_texel.x, 0.0))
-             + adjust(v_uv - vec2(u_texel.x, 0.0))
-             + adjust(v_uv + vec2(0.0, u_texel.y))
-             + adjust(v_uv - vec2(0.0, u_texel.y));
-    float a = u_sharpness * 0.6;
-    c = c * (1.0 + 4.0 * a) - a * sum;
+  float tf = tiltFactor(v_uv);
+  vec3 c;
+  if (tf > 0.002) {
+    // 아웃포커스 영역: 흐림만 적용 (선명도는 의미가 없으므로 생략)
+    c = gradeColor(blurRaw(v_uv, tf));
+  } else {
+    c = adjust(v_uv);
+    // 선명도 (언샤프 마스크)
+    if (u_sharpness > 0.001) {
+      vec3 sum = adjust(v_uv + vec2(u_texel.x, 0.0))
+               + adjust(v_uv - vec2(u_texel.x, 0.0))
+               + adjust(v_uv + vec2(0.0, u_texel.y))
+               + adjust(v_uv - vec2(0.0, u_texel.y));
+      float a = u_sharpness * 0.6;
+      c = c * (1.0 + 4.0 * a) - a * sum;
+    }
   }
   c = clamp(c, 0.0, 1.0);
   // 비네트
@@ -101,6 +151,8 @@ export const DEFAULT_PARAMS = Object.freeze({
   exposure: 0, brightness: 0, contrast: 0, highlights: 0, shadows: 0, brilliance: 0,
   temperature: 0, tint: 0, saturation: 0,
   sharpness: 0, vignette: 0, grain: 0,
+  // 틸트 시프트: amount 0이면 완전 비활성
+  tiltAmount: 0, tiltPos: 50, tiltWidth: 35, tiltFeather: 30, tiltAngle: 0, tiltShape: 0,
 });
 
 // 슬라이더 값(-100..100 또는 0..100) → 셰이더 유니폼 스케일
@@ -117,6 +169,12 @@ const SCALE = {
   sharpness: v => v / 100,
   vignette: v => v / 100,
   grain: v => v / 100,
+  tiltAmount: v => v / 100,
+  tiltPos: v => v / 100,
+  tiltWidth: v => v / 100,
+  tiltFeather: v => v / 100,
+  tiltAngle: v => v * Math.PI / 180,
+  tiltShape: v => v,
 };
 
 export class Engine {
@@ -157,7 +215,7 @@ export class Engine {
     gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
 
     this.u = {};
-    for (const name of ['u_image', 'u_lut', 'u_texel', 'u_bypass',
+    for (const name of ['u_image', 'u_lut', 'u_texel', 'u_bypass', 'u_aspect',
       ...Object.keys(SCALE).map(k => 'u_' + k)]) {
       this.u[name] = gl.getUniformLocation(prog, name);
     }
@@ -220,6 +278,7 @@ export class Engine {
     gl.viewport(0, 0, this.width, this.height);
     gl.uniform2f(this.u.u_texel, 1 / this.width, 1 / this.height);
     gl.uniform1f(this.u.u_bypass, bypass ? 1 : 0);
+    gl.uniform1f(this.u.u_aspect, this.width / this.height);
     for (const k of Object.keys(SCALE)) {
       gl.uniform1f(this.u['u_' + k], SCALE[k](this.params[k] ?? 0));
     }

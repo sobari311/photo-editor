@@ -297,6 +297,9 @@ body {
 
 /* levels sliders reuse slider-row */
 #levels-controls { margin-top: 8px; }
+.tilt-seg { margin-bottom: 8px; }
+/* 원형 모드에서는 각도 슬라이더가 의미 없으므로 흐리게 */
+.slider-row.disabled { opacity: .35; pointer-events: none; }
 
 /* 모션 감소 설정 존중 — 애니메이션만 끄고 기능은 그대로 동작 */
 @media (prefers-reduced-motion: reduce) {
