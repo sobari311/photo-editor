@@ -23,6 +23,21 @@ body {
 }
 .hidden { display: none !important; }
 .dim { color: var(--dim); }
+
+/* 키보드 포커스 표시 — 마우스 클릭에는 나타나지 않음(:focus-visible) */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.sb-group summary:focus-visible { outline-offset: -2px; }
+/* 레인지 슬라이더는 아웃라인 대신 썸에 링을 그린다 */
+.slider-row input[type="range"]:focus-visible { outline: none; }
+.slider-row input[type="range"]:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 3px rgba(110, 168, 255, .5);
+}
+.slider-row input[type="range"]:focus-visible::-moz-range-thumb {
+  box-shadow: 0 0 0 3px rgba(110, 168, 255, .5);
+}
 .tiny { font-size: 11px; }
 .spacer { flex: 1; }
 .link { color: var(--accent); cursor: pointer; text-decoration: underline; }
@@ -81,12 +96,18 @@ body {
 }
 #canvas-wrap { position: relative; max-width: 100%; max-height: 100%; display: flex; }
 #preview-canvas {
-  max-width: 100%; max-height: calc(100vh - 110px); display: block;
+  max-width: 100%;
+  max-height: calc(100vh - 110px);
+  max-height: calc(100dvh - 110px); /* 모바일 주소창에 따른 높이 점프 방지 */
+  display: block;
   transform-origin: 0 0;
 }
 /* 자르기 모드: 하단에 툴바 전용 공간을 확보해 사진과 겹치지 않게 */
 #preview-area.cropping { padding-bottom: 84px; }
-#preview-area.cropping #preview-canvas { max-height: calc(100vh - 200px); }
+#preview-area.cropping #preview-canvas {
+  max-height: calc(100vh - 200px);
+  max-height: calc(100dvh - 200px);
+}
 #preview-canvas.zooming { transition: transform .3s cubic-bezier(.2,.8,.2,1); }
 #crop-box.zooming {
   transition: left .3s cubic-bezier(.2,.8,.2,1), top .3s cubic-bezier(.2,.8,.2,1),
@@ -276,3 +297,12 @@ body {
 
 /* levels sliders reuse slider-row */
 #levels-controls { margin-top: 8px; }
+
+/* 모션 감소 설정 존중 — 애니메이션만 끄고 기능은 그대로 동작 */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}

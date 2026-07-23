@@ -634,16 +634,28 @@ function renderCandidates(candidates) {
 
     const el = document.createElement('div');
     el.className = 'candidate';
+    // 마우스 없이도 선택할 수 있도록 버튼 역할 부여
+    el.setAttribute('role', 'button');
+    el.setAttribute('aria-pressed', 'false');
+    el.tabIndex = 0;
     el.innerHTML = `
-      <img src="${url}" alt="${cand.name}">
+      <img src="${url}" alt="${cand.name} 적용 결과 미리보기">
       <div class="cap"><b>${i + 1}. ${cand.name}</b><span class="tag">${cand.tag || ''}</span></div>`;
-    el.addEventListener('click', () => {
-      wrap.querySelectorAll('.candidate').forEach(c => c.classList.remove('selected'));
+    const select = () => {
+      wrap.querySelectorAll('.candidate').forEach(c => {
+        c.classList.remove('selected');
+        c.setAttribute('aria-pressed', 'false');
+      });
       el.classList.add('selected');
+      el.setAttribute('aria-pressed', 'true');
       state.params = { ...DEFAULT_PARAMS, ...cand.params };
       syncUIFromState();
       requestRender();
       pushHistory();
+    };
+    el.addEventListener('click', select);
+    el.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(); }
     });
     wrap.appendChild(el);
   });
@@ -662,14 +674,20 @@ function renderPresets() {
   presets.forEach((p, i) => {
     const el = document.createElement('div');
     el.className = 'preset-item';
-    el.innerHTML = `<span class="name">${p.name}</span><button class="del" title="삭제">✕</button>`;
-    el.querySelector('.name').addEventListener('click', () => {
+    el.innerHTML = `<span class="name" role="button" tabindex="0">${p.name}</span>`
+      + `<button class="del" title="삭제" aria-label="${p.name} 프리셋 삭제">✕</button>`;
+    const applyPreset = () => {
       state.params = { ...DEFAULT_PARAMS, ...p.params };
       if (p.curves) state.curves = JSON.parse(JSON.stringify(p.curves));
       if (p.levels) state.levels = { ...p.levels };
       syncUIFromState();
       requestRender();
       pushHistory();
+    };
+    const nameEl = el.querySelector('.name');
+    nameEl.addEventListener('click', applyPreset);
+    nameEl.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); applyPreset(); }
     });
     el.querySelector('.del').addEventListener('click', () => {
       const arr = getPresets(); arr.splice(i, 1);
