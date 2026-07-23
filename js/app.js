@@ -380,6 +380,8 @@ function resetCropBox() {
 function enterCrop() {
   if (!state.original || cropUI.active) return;
   cropUI.active = true;
+  // 하단 툴바 공간 확보(cropping) 후의 크기를 기준으로 좌표 계산
+  $('#preview-area').classList.add('cropping');
   const wrap = $('#canvas-wrap');
   cropUI.srcW = wrap.clientWidth;
   cropUI.srcH = wrap.clientHeight;
@@ -394,6 +396,7 @@ function enterCrop() {
 function exitCrop() {
   cropUI.active = false;
   clearViewTransform();
+  $('#preview-area').classList.remove('cropping');
   $('#crop-overlay').classList.add('hidden');
   $('#crop-toolbar').classList.add('hidden');
   $('#btn-crop').classList.remove('active-toggle');

@@ -61,6 +61,9 @@ body {
   max-width: 100%; max-height: calc(100vh - 110px); display: block;
   transform-origin: 0 0;
 }
+/* 자르기 모드: 하단에 툴바 전용 공간을 확보해 사진과 겹치지 않게 */
+#preview-area.cropping { padding-bottom: 84px; }
+#preview-area.cropping #preview-canvas { max-height: calc(100vh - 200px); }
 #preview-canvas.zooming { transition: transform .3s cubic-bezier(.2,.8,.2,1); }
 #crop-box.zooming {
   transition: left .3s cubic-bezier(.2,.8,.2,1), top .3s cubic-bezier(.2,.8,.2,1),
