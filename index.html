@@ -3,173 +3,255 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Photo Editor</title>
-<link rel="stylesheet" href="css/style.css">
+<title>Photo Editor — 마음에 든 사진의 공기를, 당신의 사진에</title>
+<meta name="description" content="브라우저에서 바로 쓰는 사진 편집 도구. 슬라이더와 곡선으로 다듬고, 마음에 든 사진의 무드를 그대로 옮겨옵니다. 사진은 기기를 떠나지 않습니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="css/landing.css">
 </head>
 <body>
-<header id="topbar">
-  <div class="brand">📷 Photo Editor</div>
-  <div class="topbar-actions">
-    <button id="btn-open" class="btn">사진 열기</button>
-    <button id="btn-undo" class="btn icon" title="실행취소 (Ctrl+Z)" disabled>↩</button>
-    <button id="btn-redo" class="btn icon" title="다시실행 (Ctrl+Shift+Z)" disabled>↪</button>
-    <button id="btn-compare" class="btn" title="누르고 있는 동안 원본 표시 (B키)" disabled>비교</button>
-    <button id="btn-crop" class="btn" disabled>자르기/회전</button>
-    <button id="btn-reset" class="btn" disabled>전체 초기화</button>
-    <button id="btn-reference" class="btn accent" disabled>✨ 레퍼런스 매칭</button>
-    <button id="btn-save" class="btn primary" disabled>저장</button>
-    <button id="btn-settings" class="btn icon" title="설정">⚙</button>
-  </div>
-</header>
+<main class="page">
 
-<main id="layout">
-  <!-- 미리보기 영역 -->
-  <section id="preview-area">
-    <div id="drop-hint">
-      <div class="drop-hint-inner">
-        <div class="drop-icon">🖼️</div>
-        <p>사진을 여기로 드래그하거나<br><b>사진 열기</b> 버튼을 눌러주세요</p>
-        <p class="dim">JPEG / PNG / WebP 지원</p>
+  <!-- Navigation -->
+  <nav class="nav" id="nav">
+    <a class="nav-brand" href="#top" aria-label="Photo Editor 홈">
+      <svg class="mark" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <circle cx="12" cy="12" r="9.25" stroke="currentColor" stroke-width="1.5"/>
+        <path d="M12 2.75 12 12l8 4.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+        <path d="M12 12 4 16.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+      <span>Photo Editor</span>
+    </a>
+    <div class="nav-links">
+      <a href="#craft">기능</a>
+      <a href="#flow">작동 방식</a>
+      <a href="#privacy">프라이버시</a>
+    </div>
+    <a class="btn btn-solid btn-sm" href="editor.html">편집 시작</a>
+  </nav>
+
+  <!-- Attention -->
+  <section class="hero" id="top">
+    <div class="hero-ambient" aria-hidden="true"></div>
+    <div class="hero-grain" aria-hidden="true"></div>
+
+    <div class="shell hero-inner">
+      <h1 class="hero-title">
+        <span class="line">
+          마음에 든
+          <span class="inline-shot" style="background-image:url('https://picsum.photos/seed/duskstreet/320/200')" aria-hidden="true"></span>
+          사진의 공기를
+        </span>
+        <span class="line">당신의 사진에</span>
+      </h1>
+
+      <p class="hero-sub">
+        노출과 곡선으로 직접 다듬고, 좋아하는 사진 한 장을 붙여넣으면
+        그 무드를 슬라이더 값으로 풀어 세 가지 방향을 제안합니다.
+      </p>
+
+      <div class="hero-actions">
+        <a class="btn btn-solid" href="editor.html">편집 시작하기</a>
+        <a class="btn btn-ghost" href="#flow">작동 방식 보기</a>
       </div>
     </div>
-    <div id="canvas-wrap">
-      <canvas id="preview-canvas"></canvas>
-      <div id="crop-overlay" class="hidden">
-        <div id="crop-box">
-          <div class="crop-handle" data-h="nw"></div><div class="crop-handle" data-h="ne"></div>
-          <div class="crop-handle" data-h="sw"></div><div class="crop-handle" data-h="se"></div>
-        </div>
+
+    <figure class="hero-figure" aria-hidden="true">
+      <div class="hero-figure-inner">
+        <img src="https://picsum.photos/seed/rainflag/1200/1500" alt="">
       </div>
-    </div>
-    <div id="crop-toolbar" class="hidden">
-      <button id="btn-rot-ccw" class="btn">⟲ 90°</button>
-      <button id="btn-rot-cw" class="btn">⟳ 90°</button>
-      <button id="btn-flip-h" class="btn">↔ 반전</button>
-      <select id="crop-ratio" title="자르기 비율">
-        <option value="">자유 형태</option>
-        <option value="orig">원본</option>
-        <option value="1:1">정방형</option>
-        <option value="16:9">16:9</option>
-        <option value="4:5">4:5</option>
-        <option value="5:7">5:7</option>
-        <option value="4:3">4:3</option>
-        <option value="3:5">3:5</option>
-        <option value="3:2">3:2</option>
-      </select>
-      <button id="crop-ratio-swap" class="btn icon" title="가로/세로 전환">⇄</button>
-      <span class="spacer"></span>
-      <button id="btn-crop-cancel" class="btn">취소</button>
-      <button id="btn-crop-apply" class="btn primary">적용</button>
-    </div>
-    <div id="status-bar"></div>
+    </figure>
   </section>
 
-  <!-- 레퍼런스 매칭 패널 -->
-  <aside id="reference-panel" class="hidden">
-    <h2>레퍼런스 매칭</h2>
-    <p class="panel-desc">느낌을 따라가고 싶은 사진/그림을 첨부하면, 슬라이더 값을 자동 조정한 후보 3개를 만들어 드려요.</p>
-
-    <div class="field">
-      <label>분석 방식</label>
-      <div class="seg">
-        <button id="mode-algo" class="seg-btn active">알고리즘</button>
-        <button id="mode-api" class="seg-btn">Claude API</button>
+  <!-- Marquee -->
+  <section class="marquee-band" aria-hidden="true">
+    <div class="marquee">
+      <div class="marquee-track">
+        <span>노출</span><i></i><span>대비</span><i></i><span>하이라이트</span><i></i><span>섀도우</span><i></i>
+        <span>휘도</span><i></i><span>색온도</span><i></i><span>틴트</span><i></i><span>채도</span><i></i>
+        <span>선명도</span><i></i><span>비네트</span><i></i><span>그레인</span><i></i><span>곡선</span><i></i>
+        <span>레벨</span><i></i>
+        <span>노출</span><i></i><span>대비</span><i></i><span>하이라이트</span><i></i><span>섀도우</span><i></i>
+        <span>휘도</span><i></i><span>색온도</span><i></i><span>틴트</span><i></i><span>채도</span><i></i>
+        <span>선명도</span><i></i><span>비네트</span><i></i><span>그레인</span><i></i><span>곡선</span><i></i>
+        <span>레벨</span><i></i>
       </div>
-      <p class="dim" id="mode-desc">색 통계 분석으로 즉시 매칭합니다. (오프라인)</p>
     </div>
+  </section>
 
-    <div id="ref-dropzone">
-      <img id="ref-image" class="hidden" alt="reference">
-      <div id="ref-placeholder">
-        <p>레퍼런스 이미지를<br>드래그 / 붙여넣기(Ctrl+V) /<br><span class="link" id="ref-browse">파일 선택</span></p>
+  <!-- Interest -->
+  <section class="chapter" id="craft">
+    <div class="shell">
+      <h2 class="chapter-title">
+        손끝으로 만지는 톤,<br>
+        정확하게 계산되는 색
+      </h2>
+
+      <div class="bento">
+        <article class="cell cell-a reveal">
+          <div class="cell-media">
+            <img src="https://picsum.photos/seed/moodgrade/1200/1400" alt="레퍼런스 무드가 적용된 사진 예시">
+          </div>
+          <div class="cell-body">
+            <h3>레퍼런스 매칭</h3>
+            <p>따라가고 싶은 사진을 붙여넣으면 밝기 분포와 색이 기우는 방향을 읽어 세 가지 후보를 만듭니다. 결과는 언제나 슬라이더 값이라 그대로 이어서 손볼 수 있습니다.</p>
+          </div>
+        </article>
+
+        <article class="cell cell-b reveal">
+          <div class="cell-body">
+            <h3>곡선과 레벨</h3>
+            <p>RGB 통합 곡선과 채널별 곡선, 히스토그램 위의 블랙·화이트 포인트와 감마까지. 필요한 만큼 깊이 들어갑니다.</p>
+          </div>
+          <div class="curve-visual" aria-hidden="true">
+            <svg viewBox="0 0 240 120" preserveAspectRatio="none">
+              <path d="M0 120 L240 0" stroke="rgba(255,255,255,.14)" stroke-width="1" stroke-dasharray="3 4"/>
+              <path class="curve-path" d="M0 120 C 70 108, 96 44, 240 0" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+              <circle class="curve-dot" cx="84" cy="72" r="4.5" fill="currentColor"/>
+            </svg>
+          </div>
+        </article>
+
+        <article class="cell cell-c reveal">
+          <div class="cell-body">
+            <h3>비율 자르기</h3>
+            <p>1:1, 16:9, 4:5. 손을 떼는 순간 선택 영역으로 부드럽게 확대됩니다.</p>
+          </div>
+          <div class="ratio-visual" aria-hidden="true">
+            <span class="r r1"></span><span class="r r2"></span><span class="r r3"></span>
+          </div>
+        </article>
+
+        <article class="cell cell-d reveal">
+          <div class="cell-body">
+            <h3>프리셋</h3>
+            <p>찾아낸 톤을 저장해 다음 사진에 한 번에 적용합니다.</p>
+          </div>
+          <div class="preset-visual" aria-hidden="true">
+            <span></span><span></span><span></span>
+          </div>
+        </article>
+
+        <article class="cell cell-e reveal" id="privacy">
+          <div class="cell-body wide">
+            <h3>사진은 이 기기를 떠나지 않습니다</h3>
+            <p>모든 보정은 브라우저 안의 GPU에서 처리됩니다. 업로드도, 계정도, 서버 저장도 없습니다.</p>
+          </div>
+          <div class="cell-media wide">
+            <img src="https://picsum.photos/seed/quietdesk/1800/700" alt="">
+          </div>
+        </article>
       </div>
-      <button id="ref-clear" class="btn icon hidden" title="레퍼런스 제거">✕</button>
     </div>
+  </section>
 
-    <div class="field" id="comment-field">
-      <label>코멘트 <span class="dim">(API 모드 전용)</span></label>
-      <textarea id="ref-comment" rows="3" placeholder="예: 이 그림의 파스텔톤과 부드러운 대비만 가져오고, 밝기는 유지해줘" disabled></textarea>
+  <!-- Desire: scrubbing manifesto -->
+  <section class="chapter manifesto-chapter">
+    <div class="shell">
+      <p class="manifesto" id="manifesto">좋아 보이는 사진에는 이유가 있습니다. 빛이 어디서 꺾이는지, 그림자가 얼마나 깊은지, 색이 어느 쪽으로 기울어 있는지. 그 이유를 숫자로 옮겨 당신의 사진 위에 다시 씁니다.</p>
     </div>
+  </section>
 
-    <button id="btn-generate" class="btn primary full" disabled>후보 3개 생성</button>
-    <div id="match-status" class="dim"></div>
-
-    <div id="candidates"></div>
-  </aside>
-
-  <!-- 편집 컨트롤 사이드바 -->
-  <aside id="sidebar">
-    <details class="sb-group" open>
-      <summary>빛</summary>
-      <div id="sliders-light"></div>
-    </details>
-    <details class="sb-group" open>
-      <summary>색</summary>
-      <div id="sliders-color"></div>
-    </details>
-    <details class="sb-group" open>
-      <summary>디테일 · 효과</summary>
-      <div id="sliders-detail"></div>
-    </details>
-    <details class="sb-group">
-      <summary>레벨 <button class="mini-reset" id="levels-reset">초기화</button></summary>
-      <canvas id="histogram" width="256" height="72"></canvas>
-      <div id="levels-controls"></div>
-    </details>
-    <details class="sb-group">
-      <summary>곡선 <button class="mini-reset" id="curves-reset">초기화</button></summary>
-      <div class="seg small" id="curve-tabs">
-        <button class="seg-btn active" data-ch="rgb">RGB</button>
-        <button class="seg-btn r" data-ch="r">R</button>
-        <button class="seg-btn g" data-ch="g">G</button>
-        <button class="seg-btn b" data-ch="b">B</button>
+  <!-- Desire: card stacking -->
+  <section class="chapter stack-chapter">
+    <div class="shell stack-shell">
+      <div class="stack-aside">
+        <h2 class="chapter-title tight">한 장이 아니라<br>세 가지 방향으로</h2>
+        <p class="chapter-lead">같은 레퍼런스라도 얼마나 따라갈지는 취향입니다. 강도와 성격이 다른 세 후보를 만들어 두고, 마음에 드는 것을 고르면 됩니다.</p>
       </div>
-      <canvas id="curves-canvas" width="256" height="256"></canvas>
-      <p class="dim tiny">클릭: 점 추가 · 드래그: 이동 · 더블클릭: 점 삭제</p>
-    </details>
-    <details class="sb-group">
-      <summary>프리셋</summary>
-      <div class="row">
-        <input id="preset-name" type="text" placeholder="프리셋 이름">
-        <button id="btn-preset-save" class="btn">저장</button>
+
+      <div class="stack-cards">
+        <article class="stack-card" data-stack="0">
+          <div class="stack-media"><img src="https://picsum.photos/seed/gradefaithful/1000/750" alt="충실 매칭 결과 예시"></div>
+          <div class="stack-meta">
+            <h3>충실 매칭</h3>
+            <p>레퍼런스의 밝기와 색을 최대한 가깝게 따라갑니다.</p>
+          </div>
+        </article>
+        <article class="stack-card" data-stack="1">
+          <div class="stack-media"><img src="https://picsum.photos/seed/gradecolor/1000/750" alt="색감 위주 결과 예시"></div>
+          <div class="stack-meta">
+            <h3>색감 위주</h3>
+            <p>색온도와 채도만 옮기고 원본의 밝기는 지킵니다.</p>
+          </div>
+        </article>
+        <article class="stack-card" data-stack="2">
+          <div class="stack-media"><img src="https://picsum.photos/seed/gradesubtle/1000/750" alt="은은한 매칭 결과 예시"></div>
+          <div class="stack-meta">
+            <h3>은은하게</h3>
+            <p>원본의 인상을 남긴 채 절반 정도만 물들입니다.</p>
+          </div>
+        </article>
       </div>
-      <div id="preset-list"></div>
-    </details>
-  </aside>
+    </div>
+  </section>
+
+  <!-- Desire: horizontal accordion -->
+  <section class="chapter" id="flow">
+    <div class="shell">
+      <h2 class="chapter-title">세 번의 동작이면 충분합니다</h2>
+
+      <div class="accordion">
+        <article class="acc-panel is-open" style="--shot:url('https://picsum.photos/seed/openphoto/1200/1500')">
+          <div class="acc-scrim"></div>
+          <h3 class="acc-title">사진을 연다</h3>
+          <div class="acc-body">
+            <p>드래그하거나 파일을 선택하면 원본 해상도 그대로 불러옵니다. 보정은 원본을 건드리지 않고 위에 얹힙니다.</p>
+          </div>
+        </article>
+        <article class="acc-panel" style="--shot:url('https://picsum.photos/seed/pastemood/1200/1500')">
+          <div class="acc-scrim"></div>
+          <h3 class="acc-title">느낌을 붙여넣는다</h3>
+          <div class="acc-body">
+            <p>따라가고 싶은 사진이나 그림을 붙여넣습니다. 색 통계를 직접 분석하거나, 원하면 문장으로 방향을 덧붙일 수 있습니다.</p>
+          </div>
+        </article>
+        <article class="acc-panel" style="--shot:url('https://picsum.photos/seed/finetune/1200/1500')">
+          <div class="acc-scrim"></div>
+          <h3 class="acc-title">고르고 다듬는다</h3>
+          <div class="acc-body">
+            <p>세 후보 중 하나를 고르면 슬라이더에 그대로 얹힙니다. 거기서부터는 평소처럼 미세조정하고 저장하면 끝입니다.</p>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- Action -->
+  <section class="cta">
+    <div class="shell cta-inner">
+      <h2 class="cta-title">지금 열어서<br>한 장만 바꿔보세요</h2>
+      <p class="cta-sub">설치도, 가입도 없습니다. 브라우저에서 바로 시작합니다.</p>
+      <a class="btn btn-invert btn-lg" href="editor.html">편집 시작하기</a>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <div class="shell footer-inner">
+      <a class="nav-brand" href="#top">
+        <svg class="mark" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <circle cx="12" cy="12" r="9.25" stroke="currentColor" stroke-width="1.5"/>
+          <path d="M12 2.75 12 12l8 4.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          <path d="M12 12 4 16.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+        <span>Photo Editor</span>
+      </a>
+      <div class="footer-links">
+        <a href="editor.html">편집기</a>
+        <a href="#craft">기능</a>
+        <a href="#flow">작동 방식</a>
+        <a href="https://github.com/sobari311/photo-editor" target="_blank" rel="noopener">소스 코드</a>
+      </div>
+      <p class="footer-note">브라우저에서 실행되는 로컬 사진 편집 도구</p>
+    </div>
+  </footer>
+
 </main>
 
-<!-- 설정 모달 -->
-<div id="settings-modal" class="modal hidden">
-  <div class="modal-box">
-    <h2>설정</h2>
-    <div class="field">
-      <label>Anthropic API 키 <span class="dim">(레퍼런스 매칭의 Claude API 모드에 사용)</span></label>
-      <input id="api-key-input" type="password" placeholder="sk-ant-...">
-      <p class="dim tiny">키는 이 브라우저의 로컬 저장소에만 저장되며 Anthropic API 호출에만 사용됩니다.</p>
-    </div>
-    <div class="field">
-      <label>저장 형식</label>
-      <div class="row">
-        <select id="export-format">
-          <option value="image/jpeg">JPEG</option>
-          <option value="image/png">PNG</option>
-        </select>
-        <select id="export-quality">
-          <option value="0.92" selected>고품질 (92%)</option>
-          <option value="1">최대 (100%)</option>
-          <option value="0.8">보통 (80%)</option>
-        </select>
-      </div>
-    </div>
-    <div class="modal-actions">
-      <button id="settings-close" class="btn primary">확인</button>
-    </div>
-  </div>
-</div>
-
-<input type="file" id="file-input" accept="image/*" class="hidden">
-<input type="file" id="ref-file-input" accept="image/*" class="hidden">
-
-<script type="module" src="js/app.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+<script src="js/landing.js"></script>
 </body>
 </html>
