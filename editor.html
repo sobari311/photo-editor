@@ -56,6 +56,11 @@
     </div>
     <div id="canvas-wrap">
       <canvas id="preview-canvas"></canvas>
+      <svg id="tilt-overlay" class="hidden" preserveAspectRatio="none" aria-hidden="true">
+        <line id="tilt-line" x1="0" y1="0" x2="0" y2="0"></line>
+        <circle id="tilt-dot" cx="0" cy="0" r="7"></circle>
+        <circle id="tilt-dot-inner" cx="0" cy="0" r="2.2"></circle>
+      </svg>
       <div id="crop-overlay" class="hidden">
         <div id="crop-box">
           <div class="crop-handle" data-h="nw"></div><div class="crop-handle" data-h="ne"></div>
@@ -64,24 +69,31 @@
       </div>
     </div>
     <div id="crop-toolbar" class="hidden">
-      <button id="btn-rot-ccw" class="btn">⟲ 90°</button>
-      <button id="btn-rot-cw" class="btn">⟳ 90°</button>
-      <button id="btn-flip-h" class="btn">↔ 반전</button>
-      <select id="crop-ratio" title="자르기 비율">
-        <option value="">자유 형태</option>
-        <option value="orig">원본</option>
-        <option value="1:1">정방형</option>
-        <option value="16:9">16:9</option>
-        <option value="4:5">4:5</option>
-        <option value="5:7">5:7</option>
-        <option value="4:3">4:3</option>
-        <option value="3:5">3:5</option>
-        <option value="3:2">3:2</option>
-      </select>
-      <button id="crop-ratio-swap" class="btn icon" title="가로/세로 전환">⇄</button>
-      <span class="spacer"></span>
-      <button id="btn-crop-cancel" class="btn">취소</button>
-      <button id="btn-crop-apply" class="btn primary">적용</button>
+      <div id="crop-straighten">
+        <label>각도</label>
+        <input id="straighten-range" type="range" min="-45" max="45" value="0" step="0.5" title="더블클릭으로 초기화">
+        <span id="straighten-val">0°</span>
+      </div>
+      <div class="crop-btn-row">
+        <button id="btn-rot-ccw" class="btn">⟲ 90°</button>
+        <button id="btn-rot-cw" class="btn">⟳ 90°</button>
+        <button id="btn-flip-h" class="btn">↔ 반전</button>
+        <select id="crop-ratio" title="자르기 비율">
+          <option value="">자유 형태</option>
+          <option value="orig">원본</option>
+          <option value="1:1">정방형</option>
+          <option value="16:9">16:9</option>
+          <option value="4:5">4:5</option>
+          <option value="5:7">5:7</option>
+          <option value="4:3">4:3</option>
+          <option value="3:5">3:5</option>
+          <option value="3:2">3:2</option>
+        </select>
+        <button id="crop-ratio-swap" class="btn icon" title="가로/세로 전환">⇄</button>
+        <span class="spacer"></span>
+        <button id="btn-crop-cancel" class="btn">취소</button>
+        <button id="btn-crop-apply" class="btn primary">적용</button>
+      </div>
     </div>
     <div id="status-bar"></div>
   </section>

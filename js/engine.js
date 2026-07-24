@@ -30,7 +30,8 @@ uniform float u_grain;       // 0..1
 uniform float u_bypass;      // 1.0이면 원본 표시
 // 틸트 시프트 (미니어처)
 uniform float u_tiltAmount;  // 0..1, 0이면 비활성
-uniform float u_tiltPos;     // 0..1, 초점 중심 위치
+uniform float u_tiltPos;     // 0..1, 초점 중심 위치 (선형=수직 오프셋, 원형=세로 중심)
+uniform float u_tiltPosX;    // 0..1, 원형 초점의 가로 중심
 uniform float u_tiltWidth;   // 0..1, 초점 영역 폭
 uniform float u_tiltFeather; // 0..1, 경계 부드러움
 uniform float u_tiltAngle;   // radians (선형일 때만)
@@ -80,7 +81,7 @@ float tiltFactor(vec2 uv) {
   vec2 c = (uv - vec2(0.5)) * vec2(u_aspect, 1.0);
   float d;
   if (u_tiltShape > 0.5) {
-    d = length(c - vec2(0.0, u_tiltPos - 0.5));
+    d = length(c - vec2((u_tiltPosX - 0.5) * u_aspect, u_tiltPos - 0.5));
   } else {
     vec2 n = vec2(sin(u_tiltAngle), cos(u_tiltAngle));
     d = abs(dot(c, n) - (u_tiltPos - 0.5));
@@ -152,7 +153,7 @@ export const DEFAULT_PARAMS = Object.freeze({
   temperature: 0, tint: 0, saturation: 0,
   sharpness: 0, vignette: 0, grain: 0,
   // 틸트 시프트: amount 0이면 완전 비활성
-  tiltAmount: 0, tiltPos: 50, tiltWidth: 35, tiltFeather: 30, tiltAngle: 0, tiltShape: 0,
+  tiltAmount: 0, tiltPos: 50, tiltPosX: 50, tiltWidth: 35, tiltFeather: 30, tiltAngle: 0, tiltShape: 0,
 });
 
 // 슬라이더 값(-100..100 또는 0..100) → 셰이더 유니폼 스케일
@@ -171,6 +172,7 @@ const SCALE = {
   grain: v => v / 100,
   tiltAmount: v => v / 100,
   tiltPos: v => v / 100,
+  tiltPosX: v => v / 100,
   tiltWidth: v => v / 100,
   tiltFeather: v => v / 100,
   tiltAngle: v => v * Math.PI / 180,

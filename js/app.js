@@ -51,6 +51,20 @@ function applyOps(image, ops, maxSize = Infinity) {
         c.drawImage(cv, 0, 0);
         return c;
       }
+      if (op.type === 'rotate') {
+        // 자유 각도 회전 + 원본 비율을 유지한 최대 내접 사각형으로 크롭(빈 모서리 제거)
+        const a = op.deg * Math.PI / 180;
+        const W = cv.width, H = cv.height;
+        const sin = Math.abs(Math.sin(a)), cos = Math.abs(Math.cos(a));
+        const s = Math.min(W / (W * cos + H * sin), H / (W * sin + H * cos));
+        out.width = Math.max(1, Math.round(W * s));
+        out.height = Math.max(1, Math.round(H * s));
+        const c = out.getContext('2d');
+        c.translate(out.width / 2, out.height / 2);
+        c.rotate(a);
+        c.drawImage(cv, -W / 2, -H / 2);
+        return c;
+      }
       if (op.type === 'crop') {
         const r = op.rect; // 정규화 좌표
         out.width = Math.max(1, Math.round(cv.width * r.w));
@@ -86,7 +100,71 @@ function requestRender() {
     previewEngine.setLUT(buildLUT(state.curves, state.levels));
     previewEngine.render();
     scheduleHistogram();
+    updateTiltOverlay();
   });
+}
+
+// ---------------- 틸트 초점 오버레이 & 클릭 지정 ----------------
+// 캔버스 표시 영역 기준 정규화 좌표 → 픽셀
+function tiltDispSize() {
+  const cv = $('#preview-canvas');
+  return { w: cv.clientWidth, h: cv.clientHeight };
+}
+
+function updateTiltOverlay() {
+  const svg = $('#tilt-overlay');
+  if (!svg) return;
+  const on = state.original && !cropUI.active && Number(state.params.tiltAmount) > 0;
+  svg.classList.toggle('hidden', !on);
+  $('#canvas-wrap').classList.toggle('tilt-target', !!on);
+  if (!on) return;
+  const { w, h } = tiltDispSize();
+  const p = state.params;
+  const line = $('#tilt-line'), dot = $('#tilt-dot'), dotIn = $('#tilt-dot-inner');
+  if (Number(p.tiltShape) === 1) {
+    // 원형: 중심점만
+    const cx = (p.tiltPosX / 100) * w, cy = (p.tiltPos / 100) * h;
+    dot.setAttribute('cx', cx); dot.setAttribute('cy', cy);
+    dotIn.setAttribute('cx', cx); dotIn.setAttribute('cy', cy);
+    line.setAttribute('x1', 0); line.setAttribute('y1', 0);
+    line.setAttribute('x2', 0); line.setAttribute('y2', 0);
+  } else {
+    // 선형: 초점 띠의 중심선
+    const aspect = w / h;
+    const a = p.tiltAngle * Math.PI / 180;
+    const n = [Math.sin(a), Math.cos(a)];
+    const perp = [Math.cos(a), -Math.sin(a)];
+    const k = p.tiltPos / 100 - 0.5;
+    const cc = [k * n[0], k * n[1]];
+    const toPx = c => [((c[0] / aspect) + 0.5) * w, (c[1] + 0.5) * h];
+    const p1 = toPx([cc[0] + 3 * perp[0], cc[1] + 3 * perp[1]]);
+    const p2 = toPx([cc[0] - 3 * perp[0], cc[1] - 3 * perp[1]]);
+    line.setAttribute('x1', p1[0]); line.setAttribute('y1', p1[1]);
+    line.setAttribute('x2', p2[0]); line.setAttribute('y2', p2[1]);
+    const cp = toPx(cc);
+    dot.setAttribute('cx', cp[0]); dot.setAttribute('cy', cp[1]);
+    dotIn.setAttribute('cx', cp[0]); dotIn.setAttribute('cy', cp[1]);
+  }
+}
+
+// 클릭/드래그 지점을 초점으로 설정
+function setTiltFocusFromClient(clientX, clientY) {
+  const cv = $('#preview-canvas');
+  const r = cv.getBoundingClientRect();
+  const nx = Math.min(1, Math.max(0, (clientX - r.left) / r.width));
+  const ny = Math.min(1, Math.max(0, (clientY - r.top) / r.height));
+  const p = state.params;
+  if (Number(p.tiltShape) === 1) {
+    p.tiltPosX = Math.round(nx * 100);
+    p.tiltPos = Math.round(ny * 100);
+  } else {
+    const aspect = r.width / r.height;
+    const a = p.tiltAngle * Math.PI / 180;
+    const c = [(nx - 0.5) * aspect, ny - 0.5];
+    const k = c[0] * Math.sin(a) + c[1] * Math.cos(a);
+    p.tiltPos = Math.min(100, Math.max(0, Math.round((k + 0.5) * 100)));
+  }
+  requestRender();
 }
 
 // ---------------- 히스토그램 ----------------
@@ -332,7 +410,18 @@ const cropUI = {
   srcW: 0, srcH: 0,
   rect: null,
   t: { s: 1, tx: 0, ty: 0 },
+  straighten: 0, // 세션 중 자유 각도(도). 적용 시 rotate op으로 커밋, 취소 시 폐기
 };
+
+// 크롭 세션 미리보기: 기존 ops + (있으면) 세션 각도 회전을 반영한 previewSource
+function rebuildCropPreview() {
+  const ops = cropUI.straighten
+    ? [...state.ops, { type: 'rotate', deg: cropUI.straighten }]
+    : state.ops;
+  previewSource = applyOps(state.original, ops, PREVIEW_MAX);
+  previewEngine.setImage(previewSource);
+  requestRender();
+}
 
 // 선택된 자르기 비율(가로/세로). null이면 자유 형태
 function currentCropRatio() {
@@ -402,6 +491,8 @@ function resetCropBox() {
 function enterCrop() {
   if (!state.original || cropUI.active) return;
   cropUI.active = true;
+  cropUI.straighten = 0;
+  setStraightenUI(0);
   // 하단 툴바 공간 확보(cropping) 후의 크기를 기준으로 좌표 계산
   $('#preview-area').classList.add('cropping');
   const wrap = $('#canvas-wrap');
@@ -411,17 +502,36 @@ function enterCrop() {
   applyViewTransform();
   $('#crop-overlay').classList.remove('hidden');
   $('#crop-toolbar').classList.remove('hidden');
+  $('#crop-straighten').classList.remove('hidden');
   $('#btn-crop').classList.add('active-toggle');
   resetCropBox();
+  updateTiltOverlay();
 }
 
 function exitCrop() {
   cropUI.active = false;
   clearViewTransform();
+  // 커밋되지 않은 세션 각도는 폐기하고 원상복구
+  if (cropUI.straighten) {
+    cropUI.straighten = 0;
+    setStraightenUI(0);
+    rebuildPreviewSource();
+    requestRender();
+  }
   $('#preview-area').classList.remove('cropping');
   $('#crop-overlay').classList.add('hidden');
   $('#crop-toolbar').classList.add('hidden');
+  $('#crop-straighten').classList.add('hidden');
   $('#btn-crop').classList.remove('active-toggle');
+  updateTiltOverlay();
+}
+
+function setStraightenUI(deg) {
+  const input = $('#straighten-range'), val = $('#straighten-val');
+  if (!input) return;
+  input.value = deg;
+  val.textContent = (deg > 0 ? '+' : '') + (Math.round(deg * 10) / 10) + '°';
+  val.classList.toggle('nz', deg !== 0);
 }
 
 function bindCrop() {
@@ -484,16 +594,43 @@ function bindCrop() {
     if (changed) zoomToRect(); // 손을 떼면 선택 영역으로 줌 (아이폰식)
   });
 
+  // 자유 각도(똑바르게 하기) 슬라이더
+  let straightenRaf = false;
+  $('#straighten-range').addEventListener('input', () => {
+    cropUI.straighten = Number($('#straighten-range').value);
+    setStraightenUI(cropUI.straighten);
+    if (straightenRaf) return;
+    straightenRaf = true;
+    requestAnimationFrame(() => {
+      straightenRaf = false;
+      rebuildCropPreview();
+      resetCropBox();
+    });
+  });
+  $('#straighten-range').addEventListener('dblclick', () => {
+    cropUI.straighten = 0;
+    setStraightenUI(0);
+    rebuildCropPreview();
+    resetCropBox();
+  });
+
   $('#btn-crop-apply').addEventListener('click', () => {
-    const { rect, srcW, srcH } = cropUI;
+    const { rect, srcW, srcH, straighten } = cropUI;
     const clamp01 = v => Math.min(1, Math.max(0, v));
     const rectN = {
       x: clamp01(rect.x / srcW), y: clamp01(rect.y / srcH),
       w: clamp01(rect.w / srcW), h: clamp01(rect.h / srcH),
     };
-    // 전체 선택이면 자를 필요 없음
+    let changed = false;
+    // 각도를 먼저 커밋(이미지를 회전·내접 크롭), 그 위에 자르기
+    if (straighten) { state.ops.push({ type: 'rotate', deg: straighten }); changed = true; }
     if (rect.w < srcW - 1 || rect.h < srcH - 1) {
       state.ops.push({ type: 'crop', rect: rectN });
+      changed = true;
+    }
+    // 세션 각도는 ops로 넘어갔으므로 exitCrop이 되돌리지 않도록 0으로
+    cropUI.straighten = 0;
+    if (changed) {
       rebuildPreviewSource();
       requestRender();
       pushHistory();
@@ -772,8 +909,28 @@ function init() {
       pushHistory();
     });
   });
+  // 미리보기 클릭/드래그로 틸트 초점 지정 (틸트 켜짐 & 자르기 모드 아님)
+  const canvasWrap = $('#canvas-wrap');
+  let tiltDragging = false;
+  canvasWrap.addEventListener('pointerdown', e => {
+    if (cropUI.active || Number(state.params.tiltAmount) <= 0 || !state.original) return;
+    tiltDragging = true;
+    canvasWrap.setPointerCapture(e.pointerId);
+    setTiltFocusFromClient(e.clientX, e.clientY);
+    e.preventDefault();
+  });
+  canvasWrap.addEventListener('pointermove', e => {
+    if (tiltDragging) setTiltFocusFromClient(e.clientX, e.clientY);
+  });
+  canvasWrap.addEventListener('pointerup', e => {
+    if (!tiltDragging) return;
+    tiltDragging = false;
+    canvasWrap.releasePointerCapture(e.pointerId);
+    pushHistory();
+  });
+
   $('#tilt-reset').addEventListener('click', () => {
-    for (const k of ['tiltAmount', 'tiltPos', 'tiltWidth', 'tiltFeather', 'tiltAngle', 'tiltShape']) {
+    for (const k of ['tiltAmount', 'tiltPos', 'tiltPosX', 'tiltWidth', 'tiltFeather', 'tiltAngle', 'tiltShape']) {
       state.params[k] = DEFAULT_PARAMS[k];
     }
     syncUIFromState();
