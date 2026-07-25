@@ -391,7 +391,7 @@ function loadImage(img) {
   history.stack = []; history.index = -1;
 
   $('#drop-hint').classList.add('hidden');
-  for (const id of ['#btn-save', '#btn-compare', '#btn-crop', '#btn-reset', '#btn-reference']) {
+  for (const id of ['#btn-save', '#btn-compare', '#btn-grid', '#btn-crop', '#btn-reset', '#btn-reference']) {
     $(id).disabled = false;
   }
   rebuildPreviewSource();
@@ -506,6 +506,7 @@ function enterCrop() {
   $('#btn-crop').classList.add('active-toggle');
   resetCropBox();
   updateTiltOverlay();
+  gridSync();
 }
 
 function exitCrop() {
@@ -524,6 +525,7 @@ function exitCrop() {
   $('#crop-straighten').classList.add('hidden');
   $('#btn-crop').classList.remove('active-toggle');
   updateTiltOverlay();
+  gridSync();
 }
 
 function setStraightenUI(deg) {
@@ -1037,6 +1039,63 @@ function init() {
   });
   $('#settings-modal').addEventListener('click', e => {
     if (e.target === $('#settings-modal')) $('#settings-close').click();
+  });
+
+  initGrid();
+  initSidebarResizer();
+}
+
+// ---------------- 삼분할 격자 ----------------
+function initGrid() {
+  const btn = $('#btn-grid'), overlay = $('#grid-overlay');
+  const setGrid = on => {
+    // 자르기 모드에는 자체 격자가 있으므로 일반 편집에서만 표시
+    overlay.classList.toggle('hidden', !on || cropUI.active);
+    btn.classList.toggle('active-toggle', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  };
+  let gridOn = localStorage.getItem('pe_grid') === '1';
+  setGrid(gridOn);
+  btn.addEventListener('click', () => {
+    gridOn = !gridOn;
+    localStorage.setItem('pe_grid', gridOn ? '1' : '0');
+    setGrid(gridOn);
+  });
+  // 자르기 진입/이탈 시 격자 가림 상태 갱신
+  gridSync = () => setGrid(gridOn);
+}
+let gridSync = () => {};
+
+// ---------------- 사이드바 폭 조절 ----------------
+function initSidebarResizer() {
+  const handle = $('#sidebar-resizer'), sidebar = $('#sidebar');
+  const MIN = 240, MAX = 460;
+  const saved = parseInt(localStorage.getItem('pe_sidebar_w') || '', 10);
+  if (saved >= MIN && saved <= MAX) sidebar.style.width = saved + 'px';
+  let drag = null;
+  handle.addEventListener('pointerdown', e => {
+    drag = { sx: e.clientX, w: sidebar.getBoundingClientRect().width };
+    handle.classList.add('dragging');
+    document.body.classList.add('resizing-sidebar');
+    handle.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  });
+  handle.addEventListener('pointermove', e => {
+    if (!drag) return;
+    // 오른쪽 사이드바이므로 왼쪽으로 끌수록(음의 dx) 넓어짐
+    const w = Math.min(MAX, Math.max(MIN, drag.w - (e.clientX - drag.sx)));
+    sidebar.style.width = w + 'px';
+  });
+  handle.addEventListener('pointerup', e => {
+    if (!drag) return;
+    drag = null;
+    handle.classList.remove('dragging');
+    document.body.classList.remove('resizing-sidebar');
+    handle.releasePointerCapture(e.pointerId);
+    localStorage.setItem('pe_sidebar_w', String(Math.round(sidebar.getBoundingClientRect().width)));
+    if (cropUI.active) { // 폭이 바뀌면 크롭 좌표계 재설정
+      exitCrop(); enterCrop();
+    }
   });
 }
 

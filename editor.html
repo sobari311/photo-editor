@@ -26,6 +26,12 @@
     <button id="btn-undo" class="btn icon" title="실행취소 (Ctrl+Z)" disabled>↩</button>
     <button id="btn-redo" class="btn icon" title="다시실행 (Ctrl+Shift+Z)" disabled>↪</button>
     <button id="btn-compare" class="btn" title="누르고 있는 동안 원본 표시 (B키)" disabled>비교</button>
+    <button id="btn-grid" class="btn icon" title="격자 표시 (삼분할)" disabled aria-pressed="false">
+      <svg viewBox="0 0 18 18" fill="none" aria-hidden="true" width="15" height="15">
+        <rect x="1.5" y="1.5" width="15" height="15" rx="2" stroke="currentColor" stroke-width="1.3"/>
+        <path d="M6.5 1.5V16.5M11.5 1.5V16.5M1.5 6.5H16.5M1.5 11.5H16.5" stroke="currentColor" stroke-width="1.1"/>
+      </svg>
+    </button>
     <button id="btn-crop" class="btn" disabled>자르기/회전</button>
     <button id="btn-reset" class="btn" disabled>전체 초기화</button>
     <button id="btn-reference" class="btn accent" disabled>
@@ -61,6 +67,9 @@
         <circle id="tilt-dot" cx="0" cy="0" r="7"></circle>
         <circle id="tilt-dot-inner" cx="0" cy="0" r="2.2"></circle>
       </svg>
+      <div id="grid-overlay" class="hidden" aria-hidden="true">
+        <span></span><span></span><span></span><span></span>
+      </div>
       <div id="crop-overlay" class="hidden">
         <div id="crop-box">
           <div class="crop-handle" data-h="nw"></div><div class="crop-handle" data-h="ne"></div>
@@ -130,6 +139,9 @@
 
     <div id="candidates"></div>
   </aside>
+
+  <!-- 사이드바 폭 조절 핸들 -->
+  <div id="sidebar-resizer" title="드래그하여 사이드바 폭 조절" role="separator" aria-orientation="vertical"></div>
 
   <!-- 편집 컨트롤 사이드바 -->
   <aside id="sidebar">
