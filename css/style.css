@@ -43,7 +43,8 @@ body {
 .link { color: var(--accent); cursor: pointer; text-decoration: underline; }
 
 /* 모바일 전용 요소 — 기본(데스크톱)에서는 숨기고 mobile.css에서 되살린다 */
-#btn-more, #more-menu, #sheet-handle, #mobile-tabs, #ref-panel-close { display: none; }
+#btn-more, #more-menu, #sheet-handle, #mobile-tabs, #ref-panel-close,
+#param-chips { display: none; }
 .lbl-short, .hint-mobile { display: none; }
 
 /* topbar */

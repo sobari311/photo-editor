@@ -20,6 +20,10 @@ const refPanel = $('#reference-panel');
 
 const groups = [...document.querySelectorAll('#sidebar .sb-group[data-tab]')];
 const tabs = [...tabbar.querySelectorAll('.mtab')];
+const chipbar = $('#param-chips');
+
+// 히스토그램·곡선·프리셋은 위젯이 커서 컴팩트 시트로 줄일 수 없다
+const WIDGET_TABS = new Set(['levels', 'curves', 'preset']);
 
 let activeTab = null;
 let lastEditTab = null; // 매칭을 닫았을 때 돌아갈 편집 탭
@@ -38,13 +42,22 @@ new ResizeObserver(() => {
 }).observe(topbar);
 
 // ---------------- 하단 시트 ----------------
+// 컴팩트 시트는 내용에 따라 높이가 달라지므로, 실제 높이를 재서 CSS에 돌려준다.
+// 이 값이 사진 영역의 자리(body 패딩)와 캔버스 최대 높이를 결정한다.
+new ResizeObserver(() => {
+  const h = body.classList.contains('sheet-open') ? sidebar.offsetHeight : 0;
+  document.documentElement.style.setProperty('--sheet-real-h', h + 'px');
+  rerender();
+}).observe(sidebar);
+
 function setSheet(open, expanded = false) {
   body.classList.toggle('sheet-open', open);
   body.classList.toggle('sheet-expanded', open && expanded);
   if (open) openedOnce = true;
+  // 닫을 때는 ResizeObserver가 안 불릴 수 있으므로 직접 0으로
+  if (!open) document.documentElement.style.setProperty('--sheet-real-h', '0px');
   rerender();
-  // 높이 전환이 끝난 뒤 최종 크기로 한 번 더
-  setTimeout(rerender, 280);
+  setTimeout(rerender, 260);
 }
 
 function closeSheet() { setSheet(false); }
@@ -63,6 +76,63 @@ function syncTabs() {
       : (t.dataset.tab === activeTab && body.classList.contains('sheet-open'));
     t.classList.toggle('active', on);
   });
+}
+
+// ---------------- 항목 칩 (컴팩트 시트) ----------------
+let activeParam = null;
+
+function rowFor(key) { return $(`#sidebar .slider-row[data-key="${key}"]`); }
+
+// 슬라이더 값이 바뀌면(드래그·실행취소·프리셋·매칭 후보 적용) 칩에도 반영한다
+function syncChips() {
+  chipbar.querySelectorAll('.chip').forEach(chip => {
+    const row = rowFor(chip.dataset.key);
+    if (!row) return;
+    const valEl = row.querySelector('.val');
+    chip.querySelector('.chip-val').textContent = valEl.textContent;
+    chip.classList.toggle('nz', valEl.classList.contains('nz'));
+    chip.classList.toggle('active', chip.dataset.key === activeParam);
+    // 원형 틸트에서 각도처럼, 지금 의미 없는 항목은 고를 수 없게
+    chip.disabled = row.classList.contains('disabled');
+  });
+}
+
+function selectParam(key, scroll = true) {
+  activeParam = key;
+  document.querySelectorAll('#sidebar .slider-row[data-key]').forEach(r => {
+    r.classList.toggle('param-active', r.dataset.key === key);
+  });
+  syncChips();
+  if (scroll) {
+    chipbar.querySelector('.chip.active')
+      ?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+  }
+}
+
+function buildChips(tab) {
+  chipbar.innerHTML = '';
+  const group = groups.find(g => g.dataset.tab === tab);
+  const rows = group ? [...group.querySelectorAll('.slider-row[data-key]')] : [];
+  rows.forEach(row => {
+    const chip = document.createElement('button');
+    chip.className = 'chip';
+    chip.dataset.key = row.dataset.key;
+    chip.innerHTML = `<span>${row.querySelector('label').textContent}</span>`
+      + '<span class="chip-val"></span>';
+    chip.addEventListener('click', () => selectParam(row.dataset.key));
+    chipbar.appendChild(chip);
+  });
+  const usable = rows.filter(r => !r.classList.contains('disabled')).map(r => r.dataset.key);
+  selectParam(usable.includes(activeParam) ? activeParam : usable[0], false);
+}
+
+// app.js가 값을 고쳐도 칩이 따라가도록 그룹 내부 변화를 관찰한다
+{
+  const mo = new MutationObserver(syncChips);
+  groups.forEach(g => mo.observe(g, {
+    subtree: true, childList: true, characterData: true,
+    attributes: true, attributeFilter: ['class'],
+  }));
 }
 
 // 매칭을 닫으면 직전에 보던 편집 탭으로 돌아간다
@@ -92,17 +162,23 @@ function selectTab(tab) {
     g.classList.toggle('tab-active', on);
     if (on) g.open = true; // 접힌 그룹을 골랐을 때 내용이 보이도록
   });
-  // 곡선·레벨은 위젯이 커서 시트를 넓게 연다
-  setSheet(true, tab === 'curves' || tab === 'levels');
+  // 슬라이더 그룹은 컴팩트(하나씩), 위젯 그룹은 처음부터 넓게
+  const widget = WIDGET_TABS.has(tab);
+  if (widget) chipbar.innerHTML = '';
+  else buildChips(tab);
+  setSheet(true, widget);
   syncTabs();
 }
 
 tabs.forEach(t => t.addEventListener('click', () => selectTab(t.dataset.tab)));
 
-// 시트 손잡이: 끌어서 확장/축소, 탭하면 확장 토글
+// 시트 손잡이 — 위로 끌면 그룹 전체 펼치기, 아래로 끌면 컴팩트로/닫기.
+// 위젯 그룹(레벨·곡선·프리셋)은 줄일 수 없으므로 아래로 끌면 바로 닫힌다.
 {
   const handle = $('#sheet-handle');
   let drag = null;
+  const expandable = () => !WIDGET_TABS.has(activeTab);
+
   handle.addEventListener('pointerdown', e => {
     drag = { y: e.clientY, moved: false };
     handle.setPointerCapture(e.pointerId);
@@ -112,20 +188,33 @@ tabs.forEach(t => t.addEventListener('click', () => selectTab(t.dataset.tab)));
     const dy = e.clientY - drag.y;
     if (Math.abs(dy) > 8) drag.moved = true;
     const expanded = body.classList.contains('sheet-expanded');
-    if (dy < -40 && !expanded) { setSheet(true, true); drag.y = e.clientY; }
+    if (dy < -40 && !expanded && expandable()) { setSheet(true, true); drag.y = e.clientY; }
     else if (dy > 40) {
-      if (expanded) { setSheet(true, false); drag.y = e.clientY; }
+      if (expanded && expandable()) { setSheet(true, false); drag.y = e.clientY; }
       else { closeSheet(); syncTabs(); drag = null; }
     }
   });
   handle.addEventListener('pointerup', () => {
-    if (drag && !drag.moved) setSheet(true, !body.classList.contains('sheet-expanded'));
+    if (drag && !drag.moved) {
+      if (expandable()) setSheet(true, !body.classList.contains('sheet-expanded'));
+      else { closeSheet(); syncTabs(); }
+    }
     drag = null;
   });
 }
 
 // 패널 안의 ✕로 닫을 때도 탭 클릭과 같게 동작시킨다
 $('#ref-panel-close').addEventListener('click', closeMatch);
+
+// 후보를 고르면 패널을 걷고 메인 사진으로 돌아온다.
+// 전체화면 패널에 가려 "적용됐는지" 확인할 방법이 없기 때문. 값 적용 자체는
+// app.js의 후보 클릭 핸들러가 이미 했고, 이 리스너는 그 뒤에 버블로 들어온다.
+$('#candidates').addEventListener('click', e => {
+  if (!mq.matches || !e.target.closest('.candidate')) return;
+  setRefOpen(false);
+  closeSheet();   // 결과를 크게 보도록 시트도 접는다
+  syncTabs();
+});
 
 // ---------------- 더보기 메뉴 ----------------
 function closeMenu() {
