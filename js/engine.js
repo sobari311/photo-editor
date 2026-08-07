@@ -182,6 +182,27 @@ const SCALE = {
 export class Engine {
   constructor(canvas) {
     this.canvas = canvas || document.createElement('canvas');
+    // 컨텍스트 복구 시 다시 올려야 하므로 마지막 입력을 들고 있는다
+    this._source = null;
+    this._lut = identityLUT();
+    this.params = { ...DEFAULT_PARAMS };
+    this.width = 0;
+    this.height = 0;
+    this._setupGL();
+
+    // 모바일 사파리는 탭을 백그라운드로 보내거나 메모리가 부족하면 WebGL 컨텍스트를
+    // 회수한다. 기본 동작은 영구 손실(=흰 화면)이므로 막아두고, 복구 신호가 오면
+    // 프로그램·텍스처를 다시 만들고 마지막 이미지를 재업로드한다.
+    this.canvas.addEventListener('webglcontextlost', e => e.preventDefault());
+    this.canvas.addEventListener('webglcontextrestored', () => {
+      this._setupGL();
+      if (this._source) this.setImage(this._source);
+      this.setLUT(this._lut);
+      this.render();
+    });
+  }
+
+  _setupGL() {
     const gl = this.canvas.getContext('webgl', {
       preserveDrawingBuffer: true,
       premultipliedAlpha: false,
@@ -226,14 +247,10 @@ export class Engine {
     this.imageTex = this._makeTex();
     // LUT 텍스처 (256x1)
     this.lutTex = this._makeTex();
-    this.setLUT(identityLUT());
+    this.setLUT(this._lut);
 
     gl.uniform1i(this.u.u_image, 0);
     gl.uniform1i(this.u.u_lut, 1);
-
-    this.params = { ...DEFAULT_PARAMS };
-    this.width = 0;
-    this.height = 0;
   }
 
   _makeTex() {
@@ -250,6 +267,7 @@ export class Engine {
   // source: HTMLImageElement | HTMLCanvasElement | ImageBitmap
   setImage(source) {
     const gl = this.gl;
+    this._source = source;
     this.width = source.width;
     this.height = source.height;
     this.canvas.width = this.width;
@@ -263,6 +281,7 @@ export class Engine {
   // lut: Uint8Array(256*4) RGBA
   setLUT(lut) {
     const gl = this.gl;
+    this._lut = lut;
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, this.lutTex);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
@@ -276,7 +295,7 @@ export class Engine {
 
   render(bypass = false) {
     const gl = this.gl;
-    if (!this.width) return;
+    if (!this.width || gl.isContextLost()) return;
     gl.viewport(0, 0, this.width, this.height);
     gl.uniform2f(this.u.u_texel, 1 / this.width, 1 / this.height);
     gl.uniform1f(this.u.u_bypass, bypass ? 1 : 0);

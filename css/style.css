@@ -42,6 +42,10 @@ body {
 .spacer { flex: 1; }
 .link { color: var(--accent); cursor: pointer; text-decoration: underline; }
 
+/* 모바일 전용 요소 — 기본(데스크톱)에서는 숨기고 mobile.css에서 되살린다 */
+#btn-more, #more-menu, #sheet-handle, #mobile-tabs, #ref-panel-close { display: none; }
+.lbl-short, .hint-mobile { display: none; }
+
 /* topbar */
 #topbar {
   display: flex; align-items: center; justify-content: space-between;
@@ -128,7 +132,13 @@ body {
 #status-bar { position: absolute; bottom: 6px; left: 10px; color: var(--dim); font-size: 11px; }
 
 /* 틸트 초점 오버레이 — 캔버스 영역을 덮되 클릭은 통과 */
-#tilt-overlay { position: absolute; inset: 0; z-index: 6; pointer-events: none; overflow: visible; }
+/* svg는 치환 요소라 inset:0만으로는 300×150(기본 크기)에 머문다 — 크기를 명시해야
+   좌표계가 캔버스와 일치한다. overflow:hidden으로 초점선(정규화 -3~3)이 사진 밖
+   여백까지 뻗는 것을 막는다. */
+#tilt-overlay {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  z-index: 6; pointer-events: none; overflow: hidden;
+}
 #tilt-overlay line { stroke: rgba(255,255,255,.85); stroke-width: 1.5; stroke-dasharray: 6 5; }
 #tilt-overlay circle { fill: none; stroke: #fff; stroke-width: 1.5; }
 #tilt-overlay #tilt-dot-inner { fill: #fff; stroke: none; }
@@ -296,6 +306,7 @@ body.resizing-sidebar { cursor: col-resize; user-select: none; }
 }
 /* flex 컬럼에서 내용이 눌려 글이 잘리는 것 방지 — 항상 스크롤로 처리 */
 #reference-panel > * { flex: 0 0 auto; }
+.panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 #reference-panel h2 { font-size: 15px; }
 .panel-desc { color: var(--dim); line-height: 1.5; }
 .field label { display: block; margin-bottom: 5px; font-weight: 600; font-size: 12.5px; }
@@ -351,6 +362,72 @@ body.resizing-sidebar { cursor: col-resize; user-select: none; }
 .tilt-seg { margin-bottom: 8px; }
 /* 원형 모드에서는 각도 슬라이더가 의미 없으므로 흐리게 */
 .slider-row.disabled { opacity: .35; pointer-events: none; }
+
+/* ──────────────────────────────────────────────
+   터치 입력 대응 (기기 특성 기준 — 화면 폭과 무관)
+   ────────────────────────────────────────────── */
+
+/* 드래그로 조작하는 영역에서 브라우저의 스크롤·핀치줌이 끼어들지 않게 */
+#canvas-wrap, #crop-overlay, #crop-box, .crop-handle, #sidebar-resizer {
+  touch-action: none;
+}
+
+/* 손가락 입력: 타깃을 키우고, 길게 눌러도 선택/콜아웃이 뜨지 않게 */
+@media (pointer: coarse) {
+  .btn, .seg-btn, .mtab, .more-item {
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+    user-select: none;
+  }
+  .btn { padding: 9px 13px; min-height: 40px; }
+  .btn.icon { padding: 9px 11px; min-width: 40px; }
+  .seg-btn { padding: 11px 0; }
+  .mini-reset { padding: 6px 4px; }
+  .preset-item { padding: 8px; }
+  .preset-item .del { padding: 6px 8px; }
+
+  /* 슬라이더: 썸을 키우고 잡히는 세로 범위를 넓힌다 */
+  .slider-row input[type="range"] { height: 36px; }
+  .slider-row input[type="range"]::-webkit-slider-thumb {
+    width: 22px; height: 22px; margin-top: -9.5px;
+  }
+  .slider-row input[type="range"]::-moz-range-thumb { width: 22px; height: 22px; }
+  #crop-straighten input[type="range"] { height: 36px; }
+  #crop-straighten input[type="range"]::-webkit-slider-thumb {
+    width: 22px; height: 22px; margin-top: -9.5px;
+  }
+  #crop-straighten input[type="range"]::-moz-range-thumb { width: 22px; height: 22px; }
+
+  /* 자르기 핸들 — 손끝으로 잡을 수 있는 크기 */
+  .crop-handle { width: 26px; height: 26px; border-radius: 5px; }
+  .crop-handle[data-h="nw"] { left: -13px; top: -13px; }
+  .crop-handle[data-h="ne"] { right: -13px; top: -13px; }
+  .crop-handle[data-h="sw"] { left: -13px; bottom: -13px; }
+  .crop-handle[data-h="se"] { right: -13px; bottom: -13px; }
+}
+
+/* 마우스가 없는 기기에서 호버 잔상(sticky hover) 제거 */
+@media (hover: none) {
+  .btn:hover:not(:disabled) { transform: none; background: var(--bg3); border-color: var(--border); }
+  .btn.primary, .btn.primary:hover:not(:disabled) { background: var(--accent); border-color: var(--accent); }
+  .btn.accent { border-color: var(--accent2); }
+  .btn.active-toggle, .btn.active-toggle:hover:not(:disabled) {
+    background: var(--accent2); border-color: var(--accent2); color: #10131a;
+  }
+  .brand:hover { opacity: 1; }
+  .candidate:hover { transform: none; border-color: var(--border); }
+  .candidate:hover img { transform: none; }
+  .candidate.selected, .candidate.selected:hover { border-color: var(--accent2); }
+  .slider-row input[type="range"]:hover::-webkit-slider-thumb { background: #d9dbe0; transform: none; }
+  .slider-row input[type="range"]:active::-webkit-slider-thumb { background: var(--accent); }
+}
+
+/* 노치·홈 인디케이터 영역 회피 */
+#topbar {
+  padding-left: max(16px, env(safe-area-inset-left));
+  padding-right: max(16px, env(safe-area-inset-right));
+  padding-top: max(9px, env(safe-area-inset-top));
+}
 
 /* 모션 감소 설정 존중 — 애니메이션만 끄고 기능은 그대로 동작 */
 @media (prefers-reduced-motion: reduce) {

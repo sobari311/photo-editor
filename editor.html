@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Photo Editor</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><circle cx='12' cy='12' r='9.25' fill='none' stroke='%236e9bff' stroke-width='1.9'/><path d='M12 2.75V12l8 4.6M12 12l-8 4.6' fill='none' stroke='%236e9bff' stroke-width='1.9' stroke-linecap='round'/></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/mobile.css">
 </head>
 <body>
 <header id="topbar">
@@ -32,7 +33,7 @@
         <path d="M6.5 1.5V16.5M11.5 1.5V16.5M1.5 6.5H16.5M1.5 11.5H16.5" stroke="currentColor" stroke-width="1.1"/>
       </svg>
     </button>
-    <button id="btn-crop" class="btn" disabled>자르기/회전</button>
+    <button id="btn-crop" class="btn" disabled><span class="lbl-full">자르기/회전</span><span class="lbl-short">자르기</span></button>
     <button id="btn-reset" class="btn" disabled>전체 초기화</button>
     <button id="btn-reference" class="btn accent" disabled>
       <svg class="btn-ico" viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -42,8 +43,23 @@
     </button>
     <button id="btn-save" class="btn primary" disabled>저장</button>
     <button id="btn-settings" class="btn icon" title="설정">⚙</button>
+    <!-- 모바일 전용: 좁은 화면에서 위 버튼 일부를 이 메뉴로 옮긴다 -->
+    <button id="btn-more" class="btn icon" title="더보기" aria-haspopup="true" aria-expanded="false">
+      <svg viewBox="0 0 18 18" fill="currentColor" aria-hidden="true" width="15" height="15">
+        <circle cx="9" cy="3.6" r="1.6"/><circle cx="9" cy="9" r="1.6"/><circle cx="9" cy="14.4" r="1.6"/>
+      </svg>
+    </button>
   </div>
 </header>
+
+<!-- 더보기 메뉴 (모바일) — 항목은 상단바의 실제 버튼을 대신 눌러준다 -->
+<div id="more-menu" class="hidden" role="menu" aria-label="더보기">
+  <button class="more-item" data-proxy="#btn-open" role="menuitem">사진 열기</button>
+  <button class="more-item" data-proxy="#btn-grid" role="menuitem">삼분할 격자</button>
+  <button class="more-item" data-proxy="#btn-reset" role="menuitem">전체 초기화</button>
+  <button class="more-item" data-proxy="#btn-settings" role="menuitem">설정</button>
+  <a class="more-item" href="index.html" role="menuitem">소개 페이지</a>
+</div>
 
 <main id="layout">
   <!-- 미리보기 영역 -->
@@ -56,7 +72,8 @@
           <path d="M6.5 32.5 17.4 23a2.6 2.6 0 0 1 3.4-.1l7.4 6.2a2.6 2.6 0 0 0 3.4-.05L41.5 20"
                 stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
-        <p>사진을 여기로 드래그하거나<br><b>사진 열기</b> 버튼을 눌러주세요</p>
+        <p class="hint-desktop">사진을 여기로 드래그하거나<br><b>사진 열기</b> 버튼을 눌러주세요</p>
+        <p class="hint-mobile"><b>여기를 눌러</b> 사진을 선택하세요</p>
         <p class="dim">JPEG / PNG / WebP 지원</p>
       </div>
     </div>
@@ -109,7 +126,10 @@
 
   <!-- 레퍼런스 매칭 패널 -->
   <aside id="reference-panel" class="hidden">
-    <h2>레퍼런스 매칭</h2>
+    <div class="panel-head">
+      <h2>레퍼런스 매칭</h2>
+      <button id="ref-panel-close" class="btn icon" aria-label="레퍼런스 매칭 닫기">✕</button>
+    </div>
     <p class="panel-desc">느낌을 따라가고 싶은 사진/그림을 첨부하면, 슬라이더 값을 자동 조정한 후보 3개를 만들어 드려요.</p>
 
     <div class="field">
@@ -124,7 +144,8 @@
     <div id="ref-dropzone">
       <img id="ref-image" class="hidden" alt="reference">
       <div id="ref-placeholder">
-        <p>레퍼런스 이미지를<br>드래그 / 붙여넣기(Ctrl+V) /<br><span class="link" id="ref-browse">파일 선택</span></p>
+        <p class="hint-desktop">레퍼런스 이미지를<br>드래그 / 붙여넣기(Ctrl+V) /<br><span class="link" id="ref-browse">파일 선택</span></p>
+        <p class="hint-mobile"><b>여기를 눌러</b><br>레퍼런스 이미지를 선택하세요</p>
       </div>
       <button id="ref-clear" class="btn icon hidden" title="레퍼런스 제거">✕</button>
     </div>
@@ -145,19 +166,21 @@
 
   <!-- 편집 컨트롤 사이드바 -->
   <aside id="sidebar">
-    <details class="sb-group" open>
+    <!-- 모바일에서 하단 시트로 변신할 때의 드래그 손잡이 -->
+    <button id="sheet-handle" aria-label="편집 패널 높이 조절"><span></span></button>
+    <details class="sb-group" data-tab="light" open>
       <summary>빛</summary>
       <div id="sliders-light"></div>
     </details>
-    <details class="sb-group" open>
+    <details class="sb-group" data-tab="color" open>
       <summary>색</summary>
       <div id="sliders-color"></div>
     </details>
-    <details class="sb-group" open>
+    <details class="sb-group" data-tab="detail" open>
       <summary>디테일 · 효과</summary>
       <div id="sliders-detail"></div>
     </details>
-    <details class="sb-group">
+    <details class="sb-group" data-tab="tilt">
       <summary>틸트 시프트 <button class="mini-reset" id="tilt-reset">초기화</button></summary>
       <div class="seg small tilt-seg" id="tilt-shape">
         <button class="seg-btn active" data-shape="0">선형</button>
@@ -165,12 +188,12 @@
       </div>
       <div id="sliders-tilt"></div>
     </details>
-    <details class="sb-group">
+    <details class="sb-group" data-tab="levels">
       <summary>레벨 <button class="mini-reset" id="levels-reset">초기화</button></summary>
       <canvas id="histogram" width="256" height="72"></canvas>
       <div id="levels-controls"></div>
     </details>
-    <details class="sb-group">
+    <details class="sb-group" data-tab="curves">
       <summary>곡선 <button class="mini-reset" id="curves-reset">초기화</button></summary>
       <div class="seg small" id="curve-tabs">
         <button class="seg-btn active" data-ch="rgb">RGB</button>
@@ -181,7 +204,7 @@
       <canvas id="curves-canvas" width="256" height="256"></canvas>
       <p class="dim tiny">클릭: 점 추가 · 드래그: 이동 · 더블클릭: 점 삭제</p>
     </details>
-    <details class="sb-group">
+    <details class="sb-group" data-tab="preset">
       <summary>프리셋</summary>
       <div class="row">
         <input id="preset-name" type="text" placeholder="프리셋 이름">
@@ -191,6 +214,26 @@
     </details>
   </aside>
 </main>
+
+<!-- 모바일 하단 탭바 — 사이드바의 편집 그룹을 하나씩 띄운다 -->
+<nav id="mobile-tabs" aria-label="편집 도구">
+  <!-- 편집 그룹은 가로 스크롤, 매칭은 오른쪽에 항상 보이도록 고정 -->
+  <div id="mtab-scroll">
+    <button class="mtab" data-tab="light">빛</button>
+    <button class="mtab" data-tab="color">색</button>
+    <button class="mtab" data-tab="detail">디테일</button>
+    <button class="mtab" data-tab="tilt">틸트</button>
+    <button class="mtab" data-tab="levels">레벨</button>
+    <button class="mtab" data-tab="curves">곡선</button>
+    <button class="mtab" data-tab="preset">프리셋</button>
+  </div>
+  <button class="mtab accent" data-tab="match">
+    <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" width="11" height="11">
+      <path d="M8 1.6 9.5 6l4.4 1.5L9.5 9 8 13.4 6.5 9 2.1 7.5 6.5 6z"/>
+    </svg>
+    매칭
+  </button>
+</nav>
 
 <!-- 설정 모달 -->
 <div id="settings-modal" class="modal hidden">
@@ -225,5 +268,6 @@
 <input type="file" id="ref-file-input" accept="image/*" class="hidden">
 
 <script type="module" src="js/app.js"></script>
+<script type="module" src="js/mobile.js"></script>
 </body>
 </html>

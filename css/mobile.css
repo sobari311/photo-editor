@@ -1,0 +1,199 @@
+/* ──────────────────────────────────────────────────────────────
+   모바일 셸 — 세로 스택 + 하단 시트 + 탭바
+   데스크톱 마크업을 그대로 쓰고 배치만 바꾼다. 사이드바는 DOM 이동 없이
+   하단 시트로 변신하므로 app.js가 붙여둔 이벤트가 전부 그대로 살아 있다.
+
+   적용 조건: 폰 세로(≤767px) — 아이패드 세로(768px~)는 데스크톱 레이아웃 유지.
+   폰 가로도 화면이 낮으면 같은 셸을 쓴다(최적화는 아니고 최소한의 사용성 확보).
+   ────────────────────────────────────────────────────────────── */
+
+@media (max-width: 767px), (max-height: 520px) and (orientation: landscape) {
+
+  /* --topbar-h는 mobile.js가 실제 높이로 갱신한다 (버튼 크기가 기기마다 달라서) */
+  :root {
+    --topbar-h: 56px;
+    --tabbar-h: 50px;
+    --sheet-h: 0px;
+    --safe-b: env(safe-area-inset-bottom);
+  }
+  body.sheet-open { --sheet-h: 38dvh; }
+  body.sheet-open.sheet-expanded { --sheet-h: 68dvh; }
+
+  html, body { height: 100dvh; }
+  body {
+    /* 하단 시트·탭바는 fixed라, 이 패딩이 사진 영역의 자리를 확보한다 */
+    padding-bottom: calc(var(--sheet-h) + var(--tabbar-h) + var(--safe-b));
+    transition: padding-bottom .25s cubic-bezier(.2, .8, .2, 1);
+  }
+
+  /* ── 상단바: 아이콘 위주로 압축, 나머지는 더보기 메뉴로 ── */
+  #topbar { padding: 8px 12px; gap: 4px; }
+  #topbar {
+    padding-left: max(12px, env(safe-area-inset-left));
+    padding-right: max(12px, env(safe-area-inset-right));
+  }
+  .brand span { display: none; }
+  .brand-mark { width: 20px; height: 20px; }
+  .topbar-actions { flex-wrap: nowrap; gap: 4px; }
+  #btn-open, #btn-grid, #btn-reset, #btn-settings, #btn-reference { display: none; }
+  #btn-more { display: inline-flex; align-items: center; justify-content: center; }
+  .lbl-full { display: none; }
+  .lbl-short { display: inline; }
+
+  /* ── 더보기 메뉴 ── */
+  #more-menu {
+    display: flex; flex-direction: column; gap: 2px;
+    position: fixed; z-index: 90;
+    top: calc(var(--topbar-h) + 6px);
+    right: max(10px, env(safe-area-inset-right));
+    min-width: 184px;
+    background: var(--bg2); border: 1px solid var(--border);
+    border-radius: 12px; padding: 6px;
+    box-shadow: 0 14px 40px rgba(0, 0, 0, .5);
+  }
+  .more-item {
+    display: block; width: 100%; text-align: left;
+    background: none; border: none; color: var(--text);
+    font: inherit; font-size: 13.5px; padding: 11px 12px;
+    border-radius: 8px; cursor: pointer; text-decoration: none;
+  }
+  .more-item:active { background: var(--bg3); }
+  .more-item:disabled { opacity: .4; }
+  .more-item.on { color: var(--accent2); font-weight: 600; }
+
+  /* ── 미리보기 ── */
+  #preview-area { padding: 0; }
+  #preview-canvas {
+    /* 퍼센트 높이는 부모가 auto라 안 먹으므로 뷰포트 기준으로 직접 계산 */
+    max-height: calc(100dvh - var(--topbar-h) - var(--sheet-h) - var(--tabbar-h) - var(--safe-b) - 6px);
+  }
+  /* 사진이 미리보기 영역을 거의 채우므로 글자가 사진 위에 얹힌다 — 배경을 깐다 */
+  #status-bar {
+    font-size: 10px; bottom: 4px; left: 6px;
+    background: rgba(13, 14, 18, .6); border-radius: 5px; padding: 2px 6px;
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  }
+  .drop-icon { width: 38px; height: 38px; margin-bottom: 10px; }
+  .drop-hint-inner { padding: 0 24px; font-size: 13px; }
+  /* 사진이 없을 때는 안내 영역 전체가 파일 선택 버튼 역할 (mobile.js가 연결) */
+  #drop-hint:not(.hidden) { cursor: pointer; }
+  #ref-dropzone { cursor: pointer; }
+  /* 드래그·Ctrl+V 안내는 모바일에서 의미가 없다 */
+  .hint-desktop { display: none; }
+  .hint-mobile { display: block; }
+
+  /* ── 사이드바 → 하단 시트 ── */
+  #sidebar-resizer { display: none; }
+  body:not(.sheet-open) #sidebar { display: none; }
+  #sidebar {
+    position: fixed; z-index: 50;
+    left: 0; right: 0;
+    bottom: calc(var(--tabbar-h) + var(--safe-b));
+    /* app.js가 인라인 width를 넣으므로 !important로 덮는다 */
+    width: auto !important;
+    height: var(--sheet-h);
+    padding: 0 max(14px, env(safe-area-inset-left)) 12px;
+    border-left: none;
+    border-top: 1px solid var(--border);
+    border-radius: 14px 14px 0 0;
+    overscroll-behavior: contain;
+    box-shadow: 0 -10px 30px rgba(0, 0, 0, .35);
+    transition: height .25s cubic-bezier(.2, .8, .2, 1);
+  }
+  #sheet-handle {
+    display: block; position: sticky; top: 0; z-index: 2;
+    width: 100%; padding: 10px 0 8px; margin-bottom: 2px;
+    background: var(--bg2); border: none; cursor: grab;
+    touch-action: none;
+  }
+  #sheet-handle span {
+    display: block; width: 38px; height: 4px; border-radius: 2px;
+    background: #4a4d57; margin: 0 auto;
+  }
+
+  /* 한 번에 한 그룹만 — 그룹 이름은 탭바가 대신하므로 헤더는 축소 */
+  #sidebar .sb-group { display: none; border-bottom: none; padding: 0 0 8px; }
+  #sidebar .sb-group.tab-active { display: block; }
+  #sidebar .sb-group summary {
+    pointer-events: none; /* 실수로 접히지 않게 */
+    padding: 2px 0 8px;
+  }
+  #sidebar .sb-group summary::before { display: none; }
+  #sidebar .sb-group summary .mini-reset { pointer-events: auto; }
+  .slider-row label { width: 66px; }
+  /* 곡선·히스토그램은 손가락으로 쓰려면 커야 한다 */
+  #curves-canvas { height: 260px; }
+  #histogram { height: 84px; }
+
+  /* ── 하단 탭바 ── */
+  #mobile-tabs {
+    display: flex; align-items: stretch;
+    position: fixed; z-index: 70;
+    left: 0; right: 0; bottom: 0;
+    height: calc(var(--tabbar-h) + var(--safe-b));
+    padding: 0 6px var(--safe-b);
+    background: rgba(24, 26, 32, .94);
+    backdrop-filter: blur(16px) saturate(140%);
+    -webkit-backdrop-filter: blur(16px) saturate(140%);
+    border-top: 1px solid var(--border);
+  }
+  #mtab-scroll {
+    flex: 1 1 auto; min-width: 0;
+    display: flex; align-items: stretch;
+    overflow-x: auto; overflow-y: hidden;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  #mtab-scroll::-webkit-scrollbar { display: none; }
+  /* 매칭 탭은 스크롤에서 빠져 항상 오른쪽에 보인다 */
+  #mobile-tabs > .mtab[data-tab="match"] {
+    flex: 0 0 auto;
+    border-left: 1px solid var(--border);
+    margin-left: 4px;
+  }
+  .mtab {
+    flex: 0 0 auto;
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    min-width: 48px; padding: 0 11px;
+    background: none; border: none; border-top: 2px solid transparent;
+    color: var(--dim); font: inherit; font-size: 12.5px; cursor: pointer;
+    white-space: nowrap;
+  }
+  .mtab.active { color: var(--text); border-top-color: var(--accent); }
+  .mtab.accent { color: var(--accent2); }
+  .mtab.accent.active { border-top-color: var(--accent2); }
+  .mtab:disabled { opacity: .35; }
+
+  /* ── 레퍼런스 매칭: 탭바 위를 덮는 전체화면 시트 ── */
+  #reference-panel {
+    position: fixed; z-index: 60;
+    inset: 0 0 calc(var(--tabbar-h) + var(--safe-b)) 0;
+    width: auto; border-left: none;
+    padding: 14px max(14px, env(safe-area-inset-left))
+             18px max(14px, env(safe-area-inset-right));
+    padding-top: calc(env(safe-area-inset-top) + 14px);
+  }
+  #ref-panel-close { display: inline-flex; }
+  #ref-image { max-height: 34dvh; }
+
+  /* ── 자르기: 시트·탭바를 걷어내고 전체화면으로 ── */
+  body:has(#preview-area.cropping) { padding-bottom: 0; }
+  body:has(#preview-area.cropping) #sidebar,
+  body:has(#preview-area.cropping) #mobile-tabs { display: none; }
+  #preview-area.cropping { padding-bottom: 150px; }
+  #preview-area.cropping #preview-canvas {
+    max-height: calc(100dvh - var(--topbar-h) - 160px);
+  }
+  #crop-toolbar {
+    left: 0; right: 0; bottom: 0; transform: none;
+    width: auto; border-radius: 14px 14px 0 0;
+    padding: 10px max(12px, env(safe-area-inset-left)) calc(10px + var(--safe-b));
+  }
+  #crop-ratio { flex: 1 1 auto; min-width: 0; }
+
+  /* ── 설정 모달 ── */
+  .modal-box {
+    width: min(440px, calc(100vw - 24px));
+    max-height: 86dvh; overflow-y: auto;
+  }
+}

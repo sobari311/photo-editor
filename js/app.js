@@ -399,6 +399,7 @@ function loadImage(img) {
   requestRender();
   pushHistory();
   updateGenerateButton();
+  gridSync(); // 저장된 격자 설정을 이제야 표시할 수 있다
 }
 
 // ---------------- 자르기 / 회전 (아이폰식 라이브 미리보기) ----------------
@@ -1049,8 +1050,9 @@ function init() {
 function initGrid() {
   const btn = $('#btn-grid'), overlay = $('#grid-overlay');
   const setGrid = on => {
-    // 자르기 모드에는 자체 격자가 있으므로 일반 편집에서만 표시
-    overlay.classList.toggle('hidden', !on || cropUI.active);
+    // 자르기 모드에는 자체 격자가 있으므로 일반 편집에서만 표시.
+    // 사진이 없으면 빈 화면에 선만 뜨므로 감춘다.
+    overlay.classList.toggle('hidden', !on || cropUI.active || !state.original);
     btn.classList.toggle('active-toggle', on);
     btn.setAttribute('aria-pressed', on ? 'true' : 'false');
   };
