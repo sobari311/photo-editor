@@ -235,6 +235,11 @@
   }
   #ref-panel-close { display: inline-flex; }
   #ref-image { max-height: 34dvh; }
+  .ref-mobile-actions {
+    display: flex; gap: 8px; justify-content: center;
+    margin-top: 12px; flex-wrap: wrap;
+  }
+  .ref-mobile-actions .btn { padding: 11px 20px; font-size: 13.5px; }
 
   /* ── 자르기: 시트·탭바를 걷어내고 전체화면으로 ── */
   body:has(#preview-area.cropping) { padding-bottom: 0; }

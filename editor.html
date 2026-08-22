@@ -12,8 +12,8 @@
 <!-- ?v= 는 캐시 무력화용. 배포 때 CSS/JS를 고쳤다면 이 숫자를 올릴 것 —
      모바일 사파리는 캐시가 매우 강해 올리지 않으면 옛 파일이 그대로 쓰인다.
      js/app.js가 import하는 engine/curves/match/api도 같은 값을 붙여야 한다. -->
-<link rel="stylesheet" href="css/style.css?v=11">
-<link rel="stylesheet" href="css/mobile.css?v=11">
+<link rel="stylesheet" href="css/style.css?v=12">
+<link rel="stylesheet" href="css/mobile.css?v=12">
 </head>
 <body>
 <header id="topbar">
@@ -150,7 +150,12 @@
       <img id="ref-image" class="hidden" alt="reference">
       <div id="ref-placeholder">
         <p class="hint-desktop">레퍼런스 이미지를<br>드래그 / 붙여넣기(Ctrl+V) /<br><span class="link" id="ref-browse">파일 선택</span></p>
-        <p class="hint-mobile"><b>여기를 눌러</b><br>레퍼런스 이미지를 선택하세요</p>
+        <p class="hint-mobile">따라가고 싶은 이미지를 넣어주세요</p>
+        <!-- 모바일: Ctrl+V가 없으므로 붙여넣기를 버튼으로 제공 -->
+        <div class="ref-mobile-actions">
+          <button id="ref-pick" class="btn primary">사진 선택</button>
+          <button id="ref-paste" class="btn">붙여넣기</button>
+        </div>
       </div>
       <button id="ref-clear" class="btn icon hidden" title="레퍼런스 제거">✕</button>
     </div>
@@ -228,10 +233,10 @@
   <div id="mtab-scroll">
     <button class="mtab" data-tab="light">빛</button>
     <button class="mtab" data-tab="color">색</button>
-    <button class="mtab" data-tab="detail">디테일</button>
-    <button class="mtab" data-tab="tilt">틸트</button>
     <button class="mtab" data-tab="levels">레벨</button>
     <button class="mtab" data-tab="curves">곡선</button>
+    <button class="mtab" data-tab="detail">디테일</button>
+    <button class="mtab" data-tab="tilt">틸트</button>
     <button class="mtab" data-tab="preset">프리셋</button>
   </div>
   <button class="mtab accent" data-tab="match">
@@ -274,7 +279,7 @@
 <input type="file" id="file-input" accept="image/*" class="hidden">
 <input type="file" id="ref-file-input" accept="image/*" class="hidden">
 
-<script type="module" src="js/app.js?v=11"></script>
-<script type="module" src="js/mobile.js?v=11"></script>
+<script type="module" src="js/app.js?v=12"></script>
+<script type="module" src="js/mobile.js?v=12"></script>
 </body>
 </html>

@@ -44,7 +44,7 @@ body {
 
 /* 모바일 전용 요소 — 기본(데스크톱)에서는 숨기고 mobile.css에서 되살린다 */
 #btn-more, #more-menu, #sheet-handle, #mobile-tabs, #ref-panel-close,
-#param-chips, #btn-open-center { display: none; }
+#param-chips, #btn-open-center, .ref-mobile-actions { display: none; }
 .lbl-short, .hint-mobile { display: none; }
 
 /* topbar */

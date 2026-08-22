@@ -289,8 +289,8 @@ dropHint.addEventListener('click', () => {
 });
 $('#ref-dropzone').addEventListener('click', e => {
   if (!mq.matches) return;
-  // 이미 이미지가 있거나 제거 버튼을 누른 경우는 제외
-  if (e.target.closest('#ref-clear') || window.__app?.state?.refImage) return;
+  // 안쪽 버튼(사진 선택·붙여넣기·제거)은 각자 처리한다
+  if (e.target.closest('button') || window.__app?.state?.refImage) return;
   $('#ref-browse').click();
 });
 

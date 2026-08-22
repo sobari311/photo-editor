@@ -1,9 +1,9 @@
 // 메인 앱: UI 연결, 상태/히스토리, 자르기·회전, 프리셋, 저장, 레퍼런스 매칭
 
-import { Engine, DEFAULT_PARAMS } from './engine.js?v=11';
-import { CurvesWidget, buildLUT, DEFAULT_CURVES, DEFAULT_LEVELS } from './curves.js?v=11';
-import { algorithmMatch, downscale } from './match.js?v=11';
-import { claudeMatch } from './api.js?v=11';
+import { Engine, DEFAULT_PARAMS } from './engine.js?v=12';
+import { CurvesWidget, buildLUT, DEFAULT_CURVES, DEFAULT_LEVELS } from './curves.js?v=12';
+import { algorithmMatch, downscale } from './match.js?v=12';
+import { claudeMatch } from './api.js?v=12';
 
 const $ = sel => document.querySelector(sel);
 const PREVIEW_MAX = 1600;
@@ -752,6 +752,31 @@ function loadRefFile(file) {
   img.src = url;
 }
 
+// 모바일에는 Ctrl+V가 없으므로 클립보드를 직접 읽는다.
+// iOS/안드로이드는 이때 시스템 '붙여넣기' 확인을 한 번 띄운다(정상 동작).
+async function pasteRefFromClipboard() {
+  const status = $('#match-status');
+  if (!navigator.clipboard?.read) {
+    status.textContent = '⚠ 이 브라우저는 붙여넣기를 지원하지 않아요. 사진 선택을 이용해 주세요.';
+    return;
+  }
+  try {
+    for (const item of await navigator.clipboard.read()) {
+      const type = item.types.find(t => t.startsWith('image/'));
+      if (type) {
+        loadRefFile(await item.getType(type));
+        status.textContent = '';
+        return;
+      }
+    }
+    status.textContent = '클립보드에 이미지가 없어요. 사진을 복사한 뒤 다시 눌러주세요.';
+  } catch (err) {
+    // 권한 거부·미지원 등
+    status.textContent = '⚠ 붙여넣기를 못 했어요. 사진 선택을 이용해 주세요.';
+    console.error(err);
+  }
+}
+
 function updateGenerateButton() {
   $('#btn-generate').disabled = !(state.original && state.refImage);
 }
@@ -1036,6 +1061,17 @@ function init() {
   $('#mode-api').addEventListener('click', () => setMatchMode('api'));
   $('#ref-browse').addEventListener('click', () => $('#ref-file-input').click());
   $('#ref-file-input').addEventListener('change', e => loadRefFile(e.target.files[0]));
+  // 모바일 전용 버튼 — 드롭존 전체 탭으로 번지지 않게 stopPropagation
+  $('#ref-pick').addEventListener('click', e => {
+    e.stopPropagation();
+    $('#ref-file-input').click();
+  });
+  $('#ref-paste').addEventListener('click', e => {
+    e.stopPropagation();
+    pasteRefFromClipboard();
+  });
+  // 클립보드 읽기를 지원하지 않으면 버튼을 감춘다
+  if (!navigator.clipboard?.read) $('#ref-paste').style.display = 'none';
   $('#ref-clear').addEventListener('click', clearRefImage);
   $('#btn-generate').addEventListener('click', generateCandidates);
 
