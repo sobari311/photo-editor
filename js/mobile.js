@@ -22,8 +22,9 @@ const groups = [...document.querySelectorAll('#sidebar .sb-group[data-tab]')];
 const tabs = [...tabbar.querySelectorAll('.mtab')];
 const chipbar = $('#param-chips');
 
-// 히스토그램·곡선·프리셋은 위젯이 커서 컴팩트 시트로 줄일 수 없다
-const WIDGET_TABS = new Set(['levels', 'curves', 'preset']);
+// 히스토그램·곡선은 위젯이 커서 컴팩트 시트로 줄일 수 없다.
+// 프리셋은 목록이 짧아 내용만큼만 차지하게 둔다(손잡이로 넓힐 수 있음).
+const WIDGET_TABS = new Set(['levels', 'curves']);
 
 let activeTab = null;
 let lastEditTab = null; // 매칭을 닫았을 때 돌아갈 편집 탭
@@ -44,20 +45,23 @@ new ResizeObserver(() => {
 // ---------------- 하단 시트 ----------------
 // 컴팩트 시트는 내용에 따라 높이가 달라지므로, 실제 높이를 재서 CSS에 돌려준다.
 // 이 값이 사진 영역의 자리(body 패딩)와 캔버스 최대 높이를 결정한다.
-new ResizeObserver(() => {
+// offsetHeight 읽기가 레이아웃을 강제하므로 클래스 변경 직후에 불러도 값이 정확하다.
+function measureSheet() {
   const h = body.classList.contains('sheet-open') ? sidebar.offsetHeight : 0;
   document.documentElement.style.setProperty('--sheet-real-h', h + 'px');
-  rerender();
-}).observe(sidebar);
+}
+
+// ResizeObserver는 프레임이 그려질 때만 발화하므로(백그라운드 탭 등에서는 안 옴)
+// 이것만 믿지 않고 상태를 바꾸는 쪽에서도 직접 measureSheet를 부른다.
+new ResizeObserver(() => { measureSheet(); rerender(); }).observe(sidebar);
 
 function setSheet(open, expanded = false) {
   body.classList.toggle('sheet-open', open);
   body.classList.toggle('sheet-expanded', open && expanded);
   if (open) openedOnce = true;
-  // 닫을 때는 ResizeObserver가 안 불릴 수 있으므로 직접 0으로
-  if (!open) document.documentElement.style.setProperty('--sheet-real-h', '0px');
+  measureSheet();
   rerender();
-  setTimeout(rerender, 260);
+  setTimeout(() => { measureSheet(); rerender(); }, 260);
 }
 
 function closeSheet() { setSheet(false); }
@@ -167,6 +171,7 @@ function selectTab(tab) {
   if (widget) chipbar.innerHTML = '';
   else buildChips(tab);
   setSheet(true, widget);
+  measureSheet(); // 칩·슬라이더가 바뀌어 높이가 달라졌을 수 있다
   syncTabs();
 }
 
@@ -257,6 +262,11 @@ document.addEventListener('keydown', e => {
 // ---------------- 안내 영역 전체를 파일 선택 버튼으로 ----------------
 // 모바일에는 드래그&드롭도 Ctrl+V도 없으므로 탭으로 열 수 있어야 한다.
 // 실제 파일 선택은 app.js가 붙여둔 버튼에 위임한다.
+// 가운데 '사진 선택' 버튼 + 안내 영역 아무 데나
+$('#btn-open-center').addEventListener('click', e => {
+  e.stopPropagation();
+  $('#btn-open').click();
+});
 dropHint.addEventListener('click', () => {
   if (mq.matches) $('#btn-open').click();
 });
@@ -300,7 +310,7 @@ function applyMode() {
 }
 
 mq.addEventListener('change', applyMode);
-// 방향 전환·주소창 높이 변화로 캔버스 크기가 바뀌면 오버레이를 다시 맞춘다
-window.addEventListener('resize', rerender);
+// 방향 전환·주소창 높이 변화로 캔버스 크기가 바뀌면 시트 높이와 오버레이를 다시 맞춘다
+window.addEventListener('resize', () => { measureSheet(); rerender(); });
 
 applyMode();

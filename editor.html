@@ -9,8 +9,11 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="css/style.css">
-<link rel="stylesheet" href="css/mobile.css">
+<!-- ?v= 는 캐시 무력화용. 배포 때 CSS/JS를 고쳤다면 이 숫자를 올릴 것 —
+     모바일 사파리는 캐시가 매우 강해 올리지 않으면 옛 파일이 그대로 쓰인다.
+     js/app.js가 import하는 engine/curves/match/api도 같은 값을 붙여야 한다. -->
+<link rel="stylesheet" href="css/style.css?v=6">
+<link rel="stylesheet" href="css/mobile.css?v=6">
 </head>
 <body>
 <header id="topbar">
@@ -73,7 +76,9 @@
                 stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
         <p class="hint-desktop">사진을 여기로 드래그하거나<br><b>사진 열기</b> 버튼을 눌러주세요</p>
-        <p class="hint-mobile"><b>여기를 눌러</b> 사진을 선택하세요</p>
+        <p class="hint-mobile">편집할 사진을 선택하세요</p>
+        <!-- 모바일: 화면 가운데에서 바로 누를 수 있는 실제 버튼 -->
+        <button id="btn-open-center" class="btn primary">사진 선택</button>
         <p class="dim">JPEG / PNG / WebP 지원</p>
       </div>
     </div>
@@ -269,7 +274,7 @@
 <input type="file" id="file-input" accept="image/*" class="hidden">
 <input type="file" id="ref-file-input" accept="image/*" class="hidden">
 
-<script type="module" src="js/app.js"></script>
-<script type="module" src="js/mobile.js"></script>
+<script type="module" src="js/app.js?v=6"></script>
+<script type="module" src="js/mobile.js?v=6"></script>
 </body>
 </html>

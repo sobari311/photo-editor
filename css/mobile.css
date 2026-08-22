@@ -20,9 +20,10 @@
 
   html, body { height: 100dvh; }
   body {
-    /* 하단 시트·탭바는 fixed라, 이 패딩이 사진 영역의 자리를 확보한다 */
+    /* 하단 시트·탭바는 fixed라, 이 패딩이 사진 영역의 자리를 확보한다.
+       transition을 걸지 않는 이유: 캔버스 max-height는 즉시 바뀌는데 패딩만
+       천천히 따라가면 전환 중 사진이 시트에 겹친다. 즉시 반영이 안전하다. */
     padding-bottom: calc(var(--sheet-real-h) + var(--tabbar-h) + var(--safe-b));
-    transition: padding-bottom .22s cubic-bezier(.2, .8, .2, 1);
   }
 
   /* ── 상단바: 아이콘 위주로 압축, 나머지는 더보기 메뉴로 ── */
@@ -80,6 +81,9 @@
   /* 드래그·Ctrl+V 안내는 모바일에서 의미가 없다 */
   .hint-desktop { display: none; }
   .hint-mobile { display: block; }
+  #btn-open-center {
+    display: inline-block; margin: 12px auto 10px; padding: 12px 26px; font-size: 14px;
+  }
 
   /* ── 사이드바 → 하단 시트 ── */
   #sidebar-resizer { display: none; }
@@ -151,6 +155,8 @@
     gap: 6px; overflow-x: auto; overflow-y: hidden;
     scrollbar-width: none; padding: 4px 0 2px;
   }
+  /* 프리셋처럼 조정 슬라이더가 없는 탭에서는 빈 줄이 남지 않게 */
+  #param-chips:empty { display: none !important; }
   #param-chips::-webkit-scrollbar { display: none; }
   .chip {
     flex: 0 0 auto;

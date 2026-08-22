@@ -44,7 +44,7 @@ body {
 
 /* 모바일 전용 요소 — 기본(데스크톱)에서는 숨기고 mobile.css에서 되살린다 */
 #btn-more, #more-menu, #sheet-handle, #mobile-tabs, #ref-panel-close,
-#param-chips { display: none; }
+#param-chips, #btn-open-center { display: none; }
 .lbl-short, .hint-mobile { display: none; }
 
 /* topbar */
@@ -238,7 +238,9 @@ body.resizing-sidebar { cursor: col-resize; user-select: none; }
 }
 .mini-reset:hover { color: var(--accent); }
 
-.slider-row { display: flex; align-items: center; gap: 8px; margin-bottom: 3px; }
+/* manipulation — 두 번 눌러 초기화할 때 브라우저 더블탭 줌이 끼어들지 않게.
+   (range 입력 자체는 auto로 두어 네이티브 드래그 동작을 건드리지 않는다) */
+.slider-row { display: flex; align-items: center; gap: 8px; margin-bottom: 3px; touch-action: manipulation; }
 .slider-row label { width: 58px; flex: 0 0 auto; font-size: 12px; color: #c6c8ce; }
 .slider-row .val {
   width: 30px; text-align: right; font-variant-numeric: tabular-nums; font-size: 11.5px; color: var(--dim);

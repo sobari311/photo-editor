@@ -1,9 +1,9 @@
 // 메인 앱: UI 연결, 상태/히스토리, 자르기·회전, 프리셋, 저장, 레퍼런스 매칭
 
-import { Engine, DEFAULT_PARAMS } from './engine.js';
-import { CurvesWidget, buildLUT, DEFAULT_CURVES, DEFAULT_LEVELS } from './curves.js';
-import { algorithmMatch, downscale } from './match.js';
-import { claudeMatch } from './api.js';
+import { Engine, DEFAULT_PARAMS } from './engine.js?v=6';
+import { CurvesWidget, buildLUT, DEFAULT_CURVES, DEFAULT_LEVELS } from './curves.js?v=6';
+import { algorithmMatch, downscale } from './match.js?v=6';
+import { claudeMatch } from './api.js?v=6';
 
 const $ = sel => document.querySelector(sel);
 const PREVIEW_MAX = 1600;
@@ -274,6 +274,27 @@ const SLIDERS = {
 
 const sliderInputs = {};
 
+// 두 번 누르면 기본값으로 되돌린다 (터치·마우스 공통).
+// range 입력 위에서는 dblclick이 브라우저마다 불안정하고 iOS에서는 더블탭 줌과
+// 엉키므로, 포인터 이벤트로 직접 감지한다. 드래그로 값을 조정한 경우는 제외.
+function bindDoubleTapReset(el, reset) {
+  let lastTap = 0, start = null;
+  el.addEventListener('pointerdown', e => {
+    start = { x: e.clientX, y: e.clientY, t: Date.now() };
+  });
+  el.addEventListener('pointerup', e => {
+    if (!start) return;
+    const dragged = Math.hypot(e.clientX - start.x, e.clientY - start.y) > 10;
+    const quick = Date.now() - start.t < 300;
+    start = null;
+    if (dragged || !quick) { lastTap = 0; return; }
+    const now = Date.now();
+    if (now - lastTap < 350) { lastTap = 0; reset(); }
+    else lastTap = now;
+  });
+  el.addEventListener('pointercancel', () => { start = null; lastTap = 0; });
+}
+
 function buildSliders() {
   for (const [group, defs] of Object.entries(SLIDERS)) {
     const wrap = $('#sliders-' + group);
@@ -283,7 +304,7 @@ function buildSliders() {
       row.className = 'slider-row';
       row.dataset.key = key;
       row.innerHTML = `
-        <label title="더블클릭으로 초기화">${label}</label>
+        <label title="두 번 누르면 초기화">${label}</label>
         <input type="range" min="${min}" max="${max}" value="${initial}" step="1">
         <span class="val">${initial}</span>`;
       const input = row.querySelector('input');
@@ -300,13 +321,15 @@ function buildSliders() {
         requestRender();
       });
       input.addEventListener('change', pushHistory);
-      row.querySelector('label').addEventListener('dblclick', () => {
+      const reset = () => {
         input.value = initial;
         state.params[key] = initial;
         setVal(initial);
         requestRender();
         pushHistory();
-      });
+      };
+      // 라벨·슬라이더·값 어디를 두 번 눌러도 초기화되도록 행 전체에 건다
+      bindDoubleTapReset(row, reset);
       wrap.appendChild(row);
       sliderInputs[key] = { input, val };
     }
@@ -324,7 +347,7 @@ function buildLevelsControls() {
     const row = document.createElement('div');
     row.className = 'slider-row';
     row.innerHTML = `
-      <label>${label}</label>
+      <label title="두 번 누르면 초기화">${label}</label>
       <input type="range" min="${min}" max="${max}" step="${step}">
       <span class="val"></span>`;
     const input = row.querySelector('input');
@@ -337,6 +360,14 @@ function buildLevelsControls() {
       requestRender();
     });
     input.addEventListener('change', pushHistory);
+    bindDoubleTapReset(row, () => {
+      const initial = DEFAULT_LEVELS()[key];
+      state.levels[key] = initial;
+      input.value = initial;
+      val.textContent = initial;
+      requestRender();
+      pushHistory();
+    });
     wrap.appendChild(row);
     sliderInputs['levels_' + key] = { input, val };
   }
@@ -610,7 +641,7 @@ function bindCrop() {
       resetCropBox();
     });
   });
-  $('#straighten-range').addEventListener('dblclick', () => {
+  bindDoubleTapReset($('#crop-straighten'), () => {
     cropUI.straighten = 0;
     setStraightenUI(0);
     rebuildCropPreview();
