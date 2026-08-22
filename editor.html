@@ -12,8 +12,8 @@
 <!-- ?v= 는 캐시 무력화용. 배포 때 CSS/JS를 고쳤다면 이 숫자를 올릴 것 —
      모바일 사파리는 캐시가 매우 강해 올리지 않으면 옛 파일이 그대로 쓰인다.
      js/app.js가 import하는 engine/curves/match/api도 같은 값을 붙여야 한다. -->
-<link rel="stylesheet" href="css/style.css?v=13">
-<link rel="stylesheet" href="css/mobile.css?v=13">
+<link rel="stylesheet" href="css/style.css?v=15">
+<link rel="stylesheet" href="css/mobile.css?v=15">
 </head>
 <body>
 <header id="topbar">
@@ -211,7 +211,8 @@
         <button class="seg-btn b" data-ch="b">B</button>
       </div>
       <canvas id="curves-canvas" width="256" height="256"></canvas>
-      <p class="dim tiny">클릭: 점 추가 · 드래그: 이동 · 더블클릭: 점 삭제</p>
+      <p class="dim tiny hint-desktop">클릭: 점 추가 · 드래그: 이동 · 두 번 클릭: 점 삭제</p>
+      <p class="dim tiny hint-mobile">탭: 점 추가 · 드래그: 이동 · 두 번 탭: 점 삭제</p>
     </details>
     <details class="sb-group" data-tab="preset">
       <summary>프리셋</summary>
@@ -278,7 +279,7 @@
 <input type="file" id="file-input" accept="image/*" class="hidden">
 <input type="file" id="ref-file-input" accept="image/*" class="hidden">
 
-<script type="module" src="js/app.js?v=13"></script>
-<script type="module" src="js/mobile.js?v=13"></script>
+<script type="module" src="js/app.js?v=15"></script>
+<script type="module" src="js/mobile.js?v=15"></script>
 </body>
 </html>

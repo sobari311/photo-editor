@@ -116,17 +116,23 @@ export class CurvesWidget {
 
   _bind() {
     const c = this.canvas;
+    // 두 번 눌러 점 삭제. dblclick은 마우스 전제 이벤트라 터치에서 안 오거나 늦게
+    // 오므로 포인터로 직접 감지한다. 판정은 반드시 pointerup에서, 그리고 손가락이
+    // 움직이지 않았을 때만 — pointerdown에서 판정하면 "점을 찍고 곧바로 끌어 옮기는"
+    // 자연스러운 조작이 삭제로 오인된다.
     c.addEventListener('pointerdown', e => {
       const pt = this._fromEvent(e);
+      const pts = this.curves[this.channel];
       let idx = this._hitTest(pt);
+      this._down = { t: Date.now(), p: pt, moved: false };
+
       if (idx === -1) {
-        const pts = this.curves[this.channel];
         pts.push(pt);
         pts.sort((a, b) => a[0] - b[0]);
         idx = pts.findIndex(p => p === pt);
       }
       this.dragIndex = idx;
-      c.setPointerCapture(e.pointerId);
+      try { c.setPointerCapture(e.pointerId); } catch { /* 캡처 실패해도 조작은 가능 */ }
       this.draw();
       this.onChange(false);
     });
@@ -135,6 +141,9 @@ export class CurvesWidget {
       const pts = this.curves[this.channel];
       const pt = this._fromEvent(e);
       const i = this.dragIndex;
+      if (this._down && Math.hypot(pt[0] - this._down.p[0], pt[1] - this._down.p[1]) > 0.02) {
+        this._down.moved = true;
+      }
       // 첫/마지막 점은 y만 이동, 중간 점은 이웃 x 사이에서만 이동
       if (i === 0) pts[i] = [0, pt[1]];
       else if (i === pts.length - 1) pts[i] = [1, pt[1]];
@@ -146,21 +155,31 @@ export class CurvesWidget {
       this.onChange(false);
     });
     c.addEventListener('pointerup', e => {
-      if (this.dragIndex >= 0) {
-        this.dragIndex = -1;
-        this.onChange(true);
-      }
-      c.releasePointerCapture(e.pointerId);
-    });
-    c.addEventListener('dblclick', e => {
-      const pt = this._fromEvent(e);
-      const idx = this._hitTest(pt);
+      const down = this._down;
+      this._down = null;
+      const idx = this.dragIndex;
+      this.dragIndex = -1;
+      try { c.releasePointerCapture(e.pointerId); } catch { /* 무시 */ }
+      if (idx < 0) return;
+
       const pts = this.curves[this.channel];
-      if (idx > 0 && idx < pts.length - 1) {
+      const now = Date.now();
+      // 제자리에서 짧게 누른 것만 '탭'으로 친다 (드래그는 제외)
+      const isTap = down && !down.moved && now - down.t < 300;
+      const isDoubleTap = isTap && this._lastTap
+        && now - this._lastTap.t < 350
+        && Math.hypot(down.p[0] - this._lastTap.p[0], down.p[1] - this._lastTap.p[1]) < 0.06;
+
+      // 양 끝점(x=0, x=1)은 곡선의 정의역이라 삭제하지 않는다
+      if (isDoubleTap && idx > 0 && idx < pts.length - 1) {
         pts.splice(idx, 1);
+        this._lastTap = null;
         this.draw();
         this.onChange(true);
+        return;
       }
+      this._lastTap = isTap ? { t: now, p: down.p } : null;
+      this.onChange(true);
     });
   }
 
