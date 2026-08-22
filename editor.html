@@ -12,8 +12,8 @@
 <!-- ?v= 는 캐시 무력화용. 배포 때 CSS/JS를 고쳤다면 이 숫자를 올릴 것 —
      모바일 사파리는 캐시가 매우 강해 올리지 않으면 옛 파일이 그대로 쓰인다.
      js/app.js가 import하는 engine/curves/match/api도 같은 값을 붙여야 한다. -->
-<link rel="stylesheet" href="css/style.css?v=15">
-<link rel="stylesheet" href="css/mobile.css?v=15">
+<link rel="stylesheet" href="css/style.css?v=16">
+<link rel="stylesheet" href="css/mobile.css?v=16">
 </head>
 <body>
 <header id="topbar">
@@ -89,6 +89,11 @@
         <line id="tilt-line" x1="0" y1="0" x2="0" y2="0"></line>
         <circle id="tilt-dot" cx="0" cy="0" r="7"></circle>
         <circle id="tilt-dot-inner" cx="0" cy="0" r="2.2"></circle>
+      </svg>
+      <svg id="mask-overlay" class="hidden" preserveAspectRatio="none" aria-hidden="true">
+        <ellipse id="mask-ellipse" cx="0" cy="0" rx="0" ry="0"></ellipse>
+        <line id="mask-line" x1="0" y1="0" x2="0" y2="0"></line>
+        <circle id="mask-dot" cx="0" cy="0" r="6"></circle>
       </svg>
       <div id="grid-overlay" class="hidden" aria-hidden="true">
         <span></span><span></span><span></span><span></span>
@@ -197,6 +202,19 @@
       </div>
       <div id="sliders-tilt"></div>
     </details>
+    <details class="sb-group" data-tab="mask">
+      <summary>마스크 <button class="mini-reset" id="mask-reset">초기화</button></summary>
+      <div class="seg small tilt-seg" id="mask-shape">
+        <button class="seg-btn active" data-mask="0">끄기</button>
+        <button class="seg-btn" data-mask="1">선형</button>
+        <button class="seg-btn" data-mask="2">원형</button>
+      </div>
+      <div class="row mask-row">
+        <button id="mask-invert" class="btn" aria-pressed="false">영역 반전</button>
+        <button id="mask-show" class="btn" aria-pressed="false">범위 보기</button>
+      </div>
+      <div id="sliders-mask"></div>
+    </details>
     <details class="sb-group" data-tab="levels">
       <summary>레벨 <button class="mini-reset" id="levels-reset">초기화</button></summary>
       <canvas id="histogram" width="256" height="72"></canvas>
@@ -235,6 +253,7 @@
     <button class="mtab" data-tab="color">색</button>
     <button class="mtab" data-tab="levels">레벨</button>
     <button class="mtab" data-tab="curves">곡선</button>
+    <button class="mtab" data-tab="mask">마스크</button>
     <button class="mtab" data-tab="detail">디테일</button>
     <button class="mtab" data-tab="tilt">틸트</button>
     <button class="mtab" data-tab="preset">프리셋</button>
@@ -279,7 +298,7 @@
 <input type="file" id="file-input" accept="image/*" class="hidden">
 <input type="file" id="ref-file-input" accept="image/*" class="hidden">
 
-<script type="module" src="js/app.js?v=15"></script>
-<script type="module" src="js/mobile.js?v=15"></script>
+<script type="module" src="js/app.js?v=16"></script>
+<script type="module" src="js/mobile.js?v=16"></script>
 </body>
 </html>

@@ -143,7 +143,22 @@ body {
 #tilt-overlay line { stroke: rgba(255,255,255,.85); stroke-width: 1.5; stroke-dasharray: 6 5; }
 #tilt-overlay circle { fill: none; stroke: #fff; stroke-width: 1.5; }
 #tilt-overlay #tilt-dot-inner { fill: #fff; stroke: none; }
-#canvas-wrap.tilt-target { cursor: crosshair; }
+#canvas-wrap.tilt-target, #canvas-wrap.mask-target { cursor: crosshair; }
+
+/* 마스크 범위 오버레이 — 틸트와 같은 규칙(크기 명시 + 사진 밖으로 안 넘어가게) */
+#mask-overlay {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  z-index: 6; pointer-events: none; overflow: hidden;
+}
+#mask-overlay ellipse, #mask-overlay line {
+  fill: none; stroke: rgba(255, 255, 255, .85);
+  stroke-width: 1.5; stroke-dasharray: 6 5;
+}
+#mask-overlay #mask-dot { fill: #fff; stroke: none; }
+/* '범위 보기'를 켜면 마스크가 걸린 쪽을 옅게 덮어 어디까지인지 보여준다 */
+#mask-overlay.show-area ellipse { fill: rgba(110, 168, 255, .22); }
+.mask-row { margin: 6px 0 8px; }
+.mask-row .btn { flex: 1; }
 
 /* 삼분할 격자 오버레이 — 캔버스 영역을 덮되 클릭 통과 */
 #grid-overlay { position: absolute; inset: 0; z-index: 6; pointer-events: none; }

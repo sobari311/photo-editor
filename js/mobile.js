@@ -29,7 +29,7 @@ const isLandscape = () => lsMq.matches;
 
 // 슬라이더가 여러 개라 "하나씩 + 칩"으로 줄일 수 있는 그룹.
 // 레벨·곡선·프리셋은 위젯이라 내용을 그대로 보여준다(높이는 내용만큼).
-const CHIP_TABS = new Set(['light', 'color', 'detail', 'tilt']);
+const CHIP_TABS = new Set(['light', 'color', 'detail', 'tilt', 'mask']);
 
 let activeTab = null;
 let lastEditTab = null; // 매칭을 닫았을 때 돌아갈 편집 탭

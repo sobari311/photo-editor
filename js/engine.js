@@ -37,6 +37,20 @@ uniform float u_tiltFeather; // 0..1, 경계 부드러움
 uniform float u_tiltAngle;   // radians (선형일 때만)
 uniform float u_tiltShape;   // 0=선형, 1=원형
 uniform float u_aspect;      // width / height
+// 부분 보정 마스크 (선형/원형 그라데이션)
+uniform float u_maskType;     // 0=없음, 1=선형, 2=원형
+uniform float u_maskPosX;     // 0..1, 화면 좌표(왼쪽 0)
+uniform float u_maskPos;      // 0..1, 화면 좌표(위 0)
+uniform float u_maskAngle;    // radians (선형일 때만)
+uniform float u_maskSize;     // 0..1, 선형=전환 폭, 원형=반경
+uniform float u_maskFeather;  // 0..1, 경계 부드러움
+uniform float u_maskInvert;   // 0 또는 1
+uniform float u_mExposure;
+uniform float u_mContrast;
+uniform float u_mHighlights;
+uniform float u_mShadows;
+uniform float u_mSaturation;
+uniform float u_mTemperature;
 
 float lum(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
 
@@ -74,11 +88,49 @@ vec3 gradeColor(vec3 c) {
 
 vec3 adjust(vec2 uv) { return gradeColor(texture2D(u_image, uv).rgb); }
 
+// 마스크 세기 (0 = 영향 없음, 1 = 완전 적용). 좌표는 전부 화면 기준(위=0).
+float maskWeight(vec2 uv) {
+  vec2 p = (uv - vec2(u_maskPosX, 1.0 - u_maskPos)) * vec2(u_aspect, -1.0);
+  float soft = max(0.02, u_maskFeather);
+  float w;
+  if (u_maskType > 1.5) {
+    // 원형: 안쪽이 1, 반경을 넘어가면 0
+    float r = length(p) / max(0.004, u_maskSize);
+    w = 1.0 - smoothstep(1.0 - soft, 1.0, r);
+  } else {
+    // 선형: 중심선을 기준으로 한쪽이 1, 반대쪽이 0
+    vec2 n = vec2(sin(u_maskAngle), cos(u_maskAngle));
+    float s = dot(p, n) / max(0.004, u_maskSize);
+    w = 1.0 - smoothstep(-soft, soft, s);
+  }
+  return mix(w, 1.0 - w, u_maskInvert);
+}
+
+// 마스크 영역에만 얹는 보정. 전역 보정이 끝난 색 위에 덧입힌다(라이트룸과 같은 순서).
+vec3 applyMask(vec3 c, vec2 uv) {
+  if (u_maskType < 0.5) return c;
+  float w = maskWeight(uv);
+  if (w < 0.002) return c;
+  vec3 m = c;
+  m *= pow(2.0, u_mExposure);
+  m.r *= 1.0 + u_mTemperature * 0.25;
+  m.b *= 1.0 - u_mTemperature * 0.25;
+  m = (m - 0.5) * (1.0 + u_mContrast * 0.9) + 0.5;
+  float L = lum(clamp(m, 0.0, 1.0));
+  m += u_mHighlights * 0.35 * smoothstep(0.45, 1.0, L);
+  m += u_mShadows * 0.35 * (1.0 - smoothstep(0.0, 0.55, L));
+  float L2 = lum(clamp(m, 0.0, 1.0));
+  m = mix(vec3(L2), m, 1.0 + u_mSaturation);
+  return mix(c, clamp(m, 0.0, 1.0), w);
+}
+
 // 픽셀이 초점에서 얼마나 벗어났는지 (0 = 선명, 1 = 최대 흐림)
 float tiltFactor(vec2 uv) {
   if (u_tiltAmount < 0.001) return 0.0;
-  // 종횡비를 보정해 원형이 타원으로 찌그러지지 않게 한다
-  vec2 c = (uv - vec2(0.5)) * vec2(u_aspect, 1.0);
+  // 종횡비를 보정해 원형이 타원으로 찌그러지지 않게 한다.
+  // y를 뒤집어 화면 좌표(위=0)로 맞춘다 — tiltPos/오버레이/클릭이 모두 화면
+  // 기준인데 uv.y는 위가 1이라, 그대로 쓰면 초점이 상하 반전된다.
+  vec2 c = (uv - vec2(0.5)) * vec2(u_aspect, -1.0);
   float d;
   if (u_tiltShape > 0.5) {
     d = length(c - vec2((u_tiltPosX - 0.5) * u_aspect, u_tiltPos - 0.5));
@@ -135,6 +187,8 @@ void main() {
     }
   }
   c = clamp(c, 0.0, 1.0);
+  // 부분 보정 마스크
+  c = applyMask(c, v_uv);
   // 비네트
   if (u_vignette > 0.001) {
     float d = distance(v_uv, vec2(0.5)) * 1.4142;
@@ -154,7 +208,19 @@ export const DEFAULT_PARAMS = Object.freeze({
   sharpness: 0, vignette: 0, grain: 0,
   // 틸트 시프트: amount 0이면 완전 비활성
   tiltAmount: 0, tiltPos: 50, tiltPosX: 50, tiltWidth: 35, tiltFeather: 30, tiltAngle: 0, tiltShape: 0,
+  // 부분 보정 마스크: maskType 0이면 완전 비활성
+  maskType: 0, maskPosX: 50, maskPos: 50, maskAngle: 0, maskSize: 40, maskFeather: 50, maskInvert: 0,
+  maskExposure: 0, maskContrast: 0, maskHighlights: 0, maskShadows: 0,
+  maskSaturation: 0, maskTemperature: 0,
 });
+
+// 마스크 파라미터는 레퍼런스 매칭이 건드리지 않는다 — 매칭은 "전역 슬라이더 조합으로
+// 재현 가능한 결과"만 내야 하므로, 후보 적용 시에도 사용자의 마스크는 보존한다.
+export const MASK_KEYS = Object.freeze([
+  'maskType', 'maskPosX', 'maskPos', 'maskAngle', 'maskSize', 'maskFeather', 'maskInvert',
+  'maskExposure', 'maskContrast', 'maskHighlights', 'maskShadows',
+  'maskSaturation', 'maskTemperature',
+]);
 
 // 슬라이더 값(-100..100 또는 0..100) → 셰이더 유니폼 스케일
 const SCALE = {
@@ -177,7 +243,28 @@ const SCALE = {
   tiltFeather: v => v / 100,
   tiltAngle: v => v * Math.PI / 180,
   tiltShape: v => v,
+  maskType: v => v,
+  maskPosX: v => v / 100,
+  maskPos: v => v / 100,
+  maskAngle: v => v * Math.PI / 180,
+  maskSize: v => v / 100,
+  maskFeather: v => v / 100,
+  maskInvert: v => v,
+  maskExposure: v => (v / 100) * 2,   // EV
+  maskContrast: v => v / 100,
+  maskHighlights: v => v / 100,
+  maskShadows: v => v / 100,
+  maskSaturation: v => v / 100,
+  maskTemperature: v => v / 100,
 };
+
+// 셰이더 유니폼 이름이 파라미터 이름과 다른 경우 (mask* → u_m*)
+const UNIFORM_NAME = {
+  maskExposure: 'u_mExposure', maskContrast: 'u_mContrast',
+  maskHighlights: 'u_mHighlights', maskShadows: 'u_mShadows',
+  maskSaturation: 'u_mSaturation', maskTemperature: 'u_mTemperature',
+};
+const uniformFor = k => UNIFORM_NAME[k] || ('u_' + k);
 
 export class Engine {
   constructor(canvas) {
@@ -239,7 +326,7 @@ export class Engine {
 
     this.u = {};
     for (const name of ['u_image', 'u_lut', 'u_texel', 'u_bypass', 'u_aspect',
-      ...Object.keys(SCALE).map(k => 'u_' + k)]) {
+      ...Object.keys(SCALE).map(uniformFor)]) {
       this.u[name] = gl.getUniformLocation(prog, name);
     }
 
@@ -301,7 +388,7 @@ export class Engine {
     gl.uniform1f(this.u.u_bypass, bypass ? 1 : 0);
     gl.uniform1f(this.u.u_aspect, this.width / this.height);
     for (const k of Object.keys(SCALE)) {
-      gl.uniform1f(this.u['u_' + k], SCALE[k](this.params[k] ?? 0));
+      gl.uniform1f(this.u[uniformFor(k)], SCALE[k](this.params[k] ?? 0));
     }
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }

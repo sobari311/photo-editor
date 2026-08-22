@@ -1,9 +1,9 @@
 // 메인 앱: UI 연결, 상태/히스토리, 자르기·회전, 프리셋, 저장, 레퍼런스 매칭
 
-import { Engine, DEFAULT_PARAMS } from './engine.js?v=15';
-import { CurvesWidget, buildLUT, DEFAULT_CURVES, DEFAULT_LEVELS } from './curves.js?v=15';
-import { algorithmMatch, downscale } from './match.js?v=15';
-import { claudeMatch } from './api.js?v=15';
+import { Engine, DEFAULT_PARAMS, MASK_KEYS } from './engine.js?v=16';
+import { CurvesWidget, buildLUT, DEFAULT_CURVES, DEFAULT_LEVELS } from './curves.js?v=16';
+import { algorithmMatch, downscale } from './match.js?v=16';
+import { claudeMatch } from './api.js?v=16';
 
 const $ = sel => document.querySelector(sel);
 const PREVIEW_MAX = 1600;
@@ -101,6 +101,7 @@ function requestRender() {
     previewEngine.render();
     scheduleHistogram();
     updateTiltOverlay();
+    updateMaskOverlay();
   });
 }
 
@@ -145,6 +146,76 @@ function updateTiltOverlay() {
     dot.setAttribute('cx', cp[0]); dot.setAttribute('cy', cp[1]);
     dotIn.setAttribute('cx', cp[0]); dotIn.setAttribute('cy', cp[1]);
   }
+}
+
+// ---------------- 마스크 범위 오버레이 ----------------
+function updateMaskOverlay() {
+  const svg = $('#mask-overlay');
+  if (!svg) return;
+  const p = state.params;
+  const on = state.original && !cropUI.active && Number(p.maskType) > 0;
+  svg.classList.toggle('hidden', !on);
+  $('#canvas-wrap').classList.toggle('mask-target', !!on);
+  if (!on) return;
+
+  const cv = $('#preview-canvas');
+  const w = cv.clientWidth, h = cv.clientHeight;
+  const cx = (p.maskPosX / 100) * w, cy = (p.maskPos / 100) * h;
+  const el = $('#mask-ellipse'), line = $('#mask-line'), dot = $('#mask-dot');
+  dot.setAttribute('cx', cx); dot.setAttribute('cy', cy);
+
+  if (Number(p.maskType) === 2) {
+    // 원형: 셰이더가 종횡비를 보정하므로 화면에서도 정원. 반경은 높이 기준.
+    const r = (p.maskSize / 100) * h;
+    el.setAttribute('cx', cx); el.setAttribute('cy', cy);
+    el.setAttribute('rx', r); el.setAttribute('ry', r);
+    line.setAttribute('x1', 0); line.setAttribute('y1', 0);
+    line.setAttribute('x2', 0); line.setAttribute('y2', 0);
+  } else {
+    // 선형: 경계선(법선에 수직인 직선)을 화면 밖까지 길게 긋는다
+    el.setAttribute('rx', 0); el.setAttribute('ry', 0);
+    const a = p.maskAngle * Math.PI / 180;
+    const dx = Math.cos(a), dy = -Math.sin(a);
+    const L = (w + h) * 2;
+    line.setAttribute('x1', cx - dx * L); line.setAttribute('y1', cy - dy * L);
+    line.setAttribute('x2', cx + dx * L); line.setAttribute('y2', cy + dy * L);
+  }
+}
+
+// 클릭/드래그 지점을 마스크 중심으로 설정
+function setMaskPosFromClient(clientX, clientY) {
+  const cv = $('#preview-canvas');
+  const r = cv.getBoundingClientRect();
+  state.params.maskPosX = Math.round(Math.min(1, Math.max(0, (clientX - r.left) / r.width)) * 100);
+  state.params.maskPos = Math.round(Math.min(1, Math.max(0, (clientY - r.top) / r.height)) * 100);
+  requestRender();
+}
+
+// 마스크 모양에 따라 UI 활성 상태를 맞춘다
+function syncMaskShapeUI() {
+  const type = Number(state.params.maskType);
+  document.querySelectorAll('#mask-shape .seg-btn').forEach(b => {
+    b.classList.toggle('active', Number(b.dataset.mask) === type);
+  });
+  // 꺼져 있으면 모양·보정 슬라이더 전체가 의미 없고, 원형이면 각도가 의미 없다
+  for (const [key, off] of [
+    ['maskSize', type === 0], ['maskFeather', type === 0], ['maskAngle', type !== 1],
+    ['maskExposure', type === 0], ['maskContrast', type === 0],
+    ['maskHighlights', type === 0], ['maskShadows', type === 0],
+    ['maskSaturation', type === 0], ['maskTemperature', type === 0],
+  ]) {
+    const row = document.querySelector(`.slider-row[data-key="${key}"]`);
+    if (row) row.classList.toggle('disabled', off);
+  }
+  const inv = $('#mask-invert');
+  if (inv) {
+    const on = Number(state.params.maskInvert) === 1;
+    inv.classList.toggle('active-toggle', on);
+    inv.setAttribute('aria-pressed', on ? 'true' : 'false');
+    inv.disabled = type === 0;
+  }
+  const show = $('#mask-show');
+  if (show) show.disabled = type === 0;
 }
 
 // 클릭/드래그 지점을 초점으로 설정
@@ -270,6 +341,18 @@ const SLIDERS = {
     ['tiltFeather', '경계', 0, 100],
     ['tiltAngle', '각도', -90, 90],
   ],
+  // 앞 3개는 마스크의 모양, 뒤 6개는 그 영역에만 걸리는 보정
+  mask: [
+    ['maskSize', '크기', 2, 100],
+    ['maskFeather', '경계', 0, 100],
+    ['maskAngle', '각도', -90, 90],
+    ['maskExposure', '노출', -100, 100],
+    ['maskContrast', '대비', -100, 100],
+    ['maskHighlights', '하이라이트', -100, 100],
+    ['maskShadows', '섀도우', -100, 100],
+    ['maskSaturation', '채도', -100, 100],
+    ['maskTemperature', '색온도', -100, 100],
+  ],
 };
 
 const sliderInputs = {};
@@ -383,6 +466,7 @@ function syncUIFromState() {
     }
   }
   syncTiltShapeUI();
+  syncMaskShapeUI();
   for (const key of ['black', 'white', 'gamma']) {
     const s = sliderInputs['levels_' + key];
     if (s) { s.input.value = state.levels[key]; s.val.textContent = state.levels[key]; }
@@ -538,6 +622,7 @@ function enterCrop() {
   $('#btn-crop').classList.add('active-toggle');
   resetCropBox();
   updateTiltOverlay();
+  updateMaskOverlay();
   gridSync();
 }
 
@@ -557,6 +642,7 @@ function exitCrop() {
   $('#crop-straighten').classList.add('hidden');
   $('#btn-crop').classList.remove('active-toggle');
   updateTiltOverlay();
+  updateMaskOverlay();
   gridSync();
 }
 
@@ -842,7 +928,9 @@ function renderCandidates(candidates) {
       });
       el.classList.add('selected');
       el.setAttribute('aria-pressed', 'true');
-      state.params = { ...DEFAULT_PARAMS, ...cand.params };
+      // 매칭은 전역 톤만 다룬다 — 사용자가 잡아둔 마스크는 그대로 둔다
+      const keepMask = Object.fromEntries(MASK_KEYS.map(k => [k, state.params[k]]));
+      state.params = { ...DEFAULT_PARAMS, ...cand.params, ...keepMask };
       syncUIFromState();
       requestRender();
       pushHistory();
@@ -944,23 +1032,57 @@ function init() {
       pushHistory();
     });
   });
-  // 미리보기 클릭/드래그로 틸트 초점 지정 (틸트 켜짐 & 자르기 모드 아님)
+  // 마스크: 모양 전환 / 반전 / 범위 보기 / 초기화
+  document.querySelectorAll('#mask-shape .seg-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.params.maskType = Number(btn.dataset.mask);
+      syncMaskShapeUI();
+      requestRender();
+      pushHistory();
+    });
+  });
+  $('#mask-invert').addEventListener('click', () => {
+    state.params.maskInvert = Number(state.params.maskInvert) === 1 ? 0 : 1;
+    syncMaskShapeUI();
+    requestRender();
+    pushHistory();
+  });
+  $('#mask-show').addEventListener('click', () => {
+    const on = $('#mask-overlay').classList.toggle('show-area');
+    $('#mask-show').classList.toggle('active-toggle', on);
+    $('#mask-show').setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+  $('#mask-reset').addEventListener('click', () => {
+    for (const k of MASK_KEYS) state.params[k] = DEFAULT_PARAMS[k];
+    syncUIFromState();
+    requestRender();
+    pushHistory();
+  });
+
+  // 미리보기 클릭/드래그로 위치 지정.
+  // 마스크가 켜져 있으면 마스크 중심을, 아니면 틸트 초점을 옮긴다.
   const canvasWrap = $('#canvas-wrap');
-  let tiltDragging = false;
+  let dragTarget = null;
+  const placeAt = (x, y) => {
+    if (dragTarget === 'mask') setMaskPosFromClient(x, y);
+    else if (dragTarget === 'tilt') setTiltFocusFromClient(x, y);
+  };
   canvasWrap.addEventListener('pointerdown', e => {
-    if (cropUI.active || Number(state.params.tiltAmount) <= 0 || !state.original) return;
-    tiltDragging = true;
-    canvasWrap.setPointerCapture(e.pointerId);
-    setTiltFocusFromClient(e.clientX, e.clientY);
+    if (cropUI.active || !state.original) return;
+    if (Number(state.params.maskType) > 0) dragTarget = 'mask';
+    else if (Number(state.params.tiltAmount) > 0) dragTarget = 'tilt';
+    else return;
+    try { canvasWrap.setPointerCapture(e.pointerId); } catch { /* 무시 */ }
+    placeAt(e.clientX, e.clientY);
     e.preventDefault();
   });
   canvasWrap.addEventListener('pointermove', e => {
-    if (tiltDragging) setTiltFocusFromClient(e.clientX, e.clientY);
+    if (dragTarget) placeAt(e.clientX, e.clientY);
   });
   canvasWrap.addEventListener('pointerup', e => {
-    if (!tiltDragging) return;
-    tiltDragging = false;
-    canvasWrap.releasePointerCapture(e.pointerId);
+    if (!dragTarget) return;
+    dragTarget = null;
+    try { canvasWrap.releasePointerCapture(e.pointerId); } catch { /* 무시 */ }
     pushHistory();
   });
 
