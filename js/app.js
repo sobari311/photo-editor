@@ -1,9 +1,9 @@
 // 메인 앱: UI 연결, 상태/히스토리, 자르기·회전, 프리셋, 저장, 레퍼런스 매칭
 
-import { Engine, DEFAULT_PARAMS, MASK_KEYS, SELECTIVE_KEYS, SEL_BANDS } from './engine.js?v=19';
-import { CurvesWidget, buildLUT, DEFAULT_CURVES, DEFAULT_LEVELS } from './curves.js?v=19';
-import { algorithmMatch, downscale } from './match.js?v=19';
-import { claudeMatch } from './api.js?v=19';
+import { Engine, DEFAULT_PARAMS, MASK_KEYS, SELECTIVE_KEYS, SEL_BANDS } from './engine.js?v=21';
+import { CurvesWidget, buildLUT, DEFAULT_CURVES, DEFAULT_LEVELS } from './curves.js?v=21';
+import { algorithmMatch, downscale } from './match.js?v=21';
+import { claudeMatch } from './api.js?v=21';
 
 const $ = sel => document.querySelector(sel);
 const PREVIEW_MAX = 1600;
@@ -465,6 +465,10 @@ function buildSliders() {
         <input type="range" min="${min}" max="${max}" value="${initial}" step="1">
         <span class="val">${initial}</span>`;
       const input = row.querySelector('input');
+      // label에 for가 없어 스크린리더가 이름을 못 읽는다. 셀렉티브 컬러는
+      // '색조'만으로는 어느 색인지 알 수 없으므로 색 이름을 앞에 붙인다.
+      input.setAttribute('aria-label',
+        band !== undefined ? `${SEL_BANDS[band].name} ${label}` : label);
       const val = row.querySelector('.val');
       const setVal = v => {
         val.textContent = v;
@@ -508,6 +512,7 @@ function buildLevelsControls() {
       <input type="range" min="${min}" max="${max}" step="${step}">
       <span class="val"></span>`;
     const input = row.querySelector('input');
+    input.setAttribute('aria-label', label);
     const val = row.querySelector('.val');
     input.value = state.levels[key];
     val.textContent = state.levels[key];

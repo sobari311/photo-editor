@@ -7,6 +7,21 @@
   --dim: #8b8e98;
   --accent: #6ea8ff;
   --accent2: #b78cff;
+
+  /* 겹침 순서 — 새 요소를 넣을 때 임의의 숫자를 쓰지 말고 여기에 등록할 것.
+     시트가 탭바를 덮거나 패널이 메뉴를 가리는 사고를 막는다. */
+  --z-hint: 5;        /* 사진 없을 때 안내 */
+  --z-overlay: 6;     /* 캔버스 위 오버레이 (틸트·마스크·격자) */
+  --z-crop: 10;
+  --z-crop-bar: 11;
+  --z-resizer: 15;
+  --z-topbar: 20;
+  --z-sheet: 50;      /* 모바일 하단 시트 */
+  --z-refpanel: 60;
+  --z-tabbar: 70;
+  --z-topbar-m: 80;   /* 가로 모드에서 패널로 올라간 상단바 */
+  --z-menu: 90;
+  --z-modal: 100;
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { height: 100%; }
@@ -55,7 +70,7 @@ body {
   backdrop-filter: blur(16px) saturate(140%);
   -webkit-backdrop-filter: blur(16px) saturate(140%);
   border-bottom: 1px solid var(--border);
-  flex: 0 0 auto; gap: 8px; z-index: 20;
+  flex: 0 0 auto; gap: 8px; z-index: var(--z-topbar);
 }
 .brand {
   display: inline-flex; align-items: center; gap: 7px;
@@ -120,7 +135,7 @@ body {
 }
 #drop-hint {
   position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-  z-index: 5;
+  z-index: var(--z-hint);
 }
 .drop-hint-inner { text-align: center; line-height: 1.75; color: var(--dim); }
 .drop-icon {
@@ -138,7 +153,7 @@ body {
    여백까지 뻗는 것을 막는다. */
 #tilt-overlay {
   position: absolute; inset: 0; width: 100%; height: 100%;
-  z-index: 6; pointer-events: none; overflow: hidden;
+  z-index: var(--z-overlay); pointer-events: none; overflow: hidden;
 }
 #tilt-overlay line { stroke: rgba(255,255,255,.85); stroke-width: 1.5; stroke-dasharray: 6 5; }
 #tilt-overlay circle { fill: none; stroke: #fff; stroke-width: 1.5; }
@@ -148,7 +163,7 @@ body {
 /* 마스크 범위 오버레이 — 틸트와 같은 규칙(크기 명시 + 사진 밖으로 안 넘어가게) */
 #mask-overlay {
   position: absolute; inset: 0; width: 100%; height: 100%;
-  z-index: 6; pointer-events: none; overflow: hidden;
+  z-index: var(--z-overlay); pointer-events: none; overflow: hidden;
 }
 #mask-overlay ellipse, #mask-overlay line {
   fill: none; stroke: rgba(255, 255, 255, .85);
@@ -169,8 +184,10 @@ body {
   background: var(--sw); border: 2px solid transparent;
   box-shadow: 0 0 0 1px var(--border); cursor: pointer; padding: 0;
   position: relative;
+  transition: transform .2s cubic-bezier(.22,.8,.28,1), box-shadow .2s;
 }
 .sel-sw.active { border-color: var(--text); box-shadow: 0 0 0 1px var(--text); }
+.sel-sw:active { transform: scale(.92); }
 /* 값이 들어간 색은 점으로 표시 — 어느 색을 건드렸는지 한눈에 */
 .sel-sw.touched::after {
   content: ""; position: absolute; right: -1px; bottom: -1px;
@@ -182,7 +199,7 @@ body {
 #canvas-wrap.pick-target { cursor: copy; }
 
 /* 삼분할 격자 오버레이 — 캔버스 영역을 덮되 클릭 통과 */
-#grid-overlay { position: absolute; inset: 0; z-index: 6; pointer-events: none; }
+#grid-overlay { position: absolute; inset: 0; z-index: var(--z-overlay); pointer-events: none; }
 #grid-overlay span { position: absolute; background: rgba(255,255,255,.4); box-shadow: 0 0 1px rgba(0,0,0,.5); }
 #grid-overlay span:nth-child(1) { left: 33.333%; top: 0; bottom: 0; width: 1px; }
 #grid-overlay span:nth-child(2) { left: 66.667%; top: 0; bottom: 0; width: 1px; }
@@ -190,7 +207,7 @@ body {
 #grid-overlay span:nth-child(4) { top: 66.667%; left: 0; right: 0; height: 1px; }
 
 /* crop */
-#crop-overlay { position: absolute; inset: 0; z-index: 10; }
+#crop-overlay { position: absolute; inset: 0; z-index: var(--z-crop); }
 #crop-box {
   position: absolute; border: 1.5px solid #fff; box-shadow: 0 0 0 9999px rgba(0,0,0,.55);
   cursor: move;
@@ -206,7 +223,7 @@ body {
   position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%);
   display: flex; flex-direction: column; gap: 6px;
   background: var(--bg2); padding: 8px;
-  border-radius: 10px; border: 1px solid var(--border); z-index: 11;
+  border-radius: 10px; border: 1px solid var(--border); z-index: var(--z-crop-bar);
   width: min(460px, calc(100% - 24px));
 }
 .crop-btn-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
@@ -246,7 +263,7 @@ body {
 /* 사이드바 폭 조절 핸들 */
 #sidebar-resizer {
   flex: 0 0 auto; width: 6px; cursor: col-resize; background: transparent;
-  position: relative; z-index: 15;
+  position: relative; z-index: var(--z-resizer);
 }
 #sidebar-resizer::before {
   content: ""; position: absolute; inset: 0 2px; border-radius: 2px;
@@ -382,7 +399,7 @@ body.resizing-sidebar { cursor: col-resize; user-select: none; }
 
 /* modal */
 .modal {
-  position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 100;
+  position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: var(--z-modal);
   display: flex; align-items: center; justify-content: center;
 }
 .modal-box {
@@ -444,6 +461,21 @@ body.resizing-sidebar { cursor: col-resize; user-select: none; }
   .crop-handle[data-h="sw"] { left: -13px; bottom: -13px; }
   .crop-handle[data-h="se"] { right: -13px; bottom: -13px; }
 }
+
+/* 마우스가 있을 때만 호버 반응 — 터치에서는 잔상이 남으므로 */
+@media (hover: hover) {
+  .sel-sw:hover { transform: scale(1.12); }
+  .chip:hover:not(:disabled):not(.active) { background: #31343d; border-color: #4a4d57; color: var(--text); }
+  .mtab:hover:not(:disabled):not(.active) { color: var(--text); }
+  .more-item:hover:not(:disabled) { background: var(--bg3); }
+  #sheet-handle:hover span { background: #6a6e79; }
+}
+/* 누름 반응 — 물리적 클릭 느낌 */
+.chip { transition: background .2s, border-color .2s, color .2s, transform .15s; }
+.chip:active:not(:disabled) { transform: scale(.96); }
+.mtab { transition: color .2s, border-color .2s; }
+.more-item { transition: background .15s; }
+#sheet-handle span { transition: background .2s; }
 
 /* 마우스가 없는 기기에서 호버 잔상(sticky hover) 제거 */
 @media (hover: none) {

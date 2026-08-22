@@ -45,7 +45,7 @@
   /* ── 더보기 메뉴 ── */
   #more-menu {
     display: flex; flex-direction: column; gap: 2px;
-    position: fixed; z-index: 90;
+    position: fixed; z-index: var(--z-menu);
     top: calc(var(--topbar-h) + 6px);
     right: max(10px, env(safe-area-inset-right));
     min-width: 184px;
@@ -93,7 +93,7 @@
   /* ── 사이드바 → 하단 시트 ── */
   #sidebar-resizer { display: none; }
   #sidebar {
-    position: fixed; z-index: 50;
+    position: fixed; z-index: var(--z-sheet);
     left: 0; right: 0;
     bottom: calc(var(--tabbar-h) + var(--safe-b));
     /* app.js가 인라인 width를 넣으므로 !important로 덮는다 */
@@ -188,7 +188,7 @@
   /* ── 하단 탭바 ── */
   #mobile-tabs {
     display: flex; align-items: stretch;
-    position: fixed; z-index: 70;
+    position: fixed; z-index: var(--z-tabbar);
     left: 0; right: 0; bottom: 0;
     height: calc(var(--tabbar-h) + var(--safe-b));
     padding: 0 6px var(--safe-b);
@@ -226,7 +226,7 @@
 
   /* ── 레퍼런스 매칭: 탭바 위를 덮는 전체화면 시트 ── */
   #reference-panel {
-    position: fixed; z-index: 60;
+    position: fixed; z-index: var(--z-refpanel);
     inset: 0 0 calc(var(--tabbar-h) + var(--safe-b)) 0;
     width: auto; border-left: none;
     padding: 14px max(14px, env(safe-area-inset-left))
@@ -282,7 +282,7 @@
 
   /* 상단바도 패널 안으로 — 390px 높이에서 48px는 12%나 된다 */
   #topbar {
-    position: fixed; z-index: 80;
+    position: fixed; z-index: var(--z-topbar-m);
     top: 0; right: 0; left: auto;
     width: calc(var(--panel-w) + env(safe-area-inset-right));
     padding: 6px 10px;
