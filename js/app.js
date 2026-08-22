@@ -1,9 +1,9 @@
 // 메인 앱: UI 연결, 상태/히스토리, 자르기·회전, 프리셋, 저장, 레퍼런스 매칭
 
-import { Engine, DEFAULT_PARAMS } from './engine.js?v=6';
-import { CurvesWidget, buildLUT, DEFAULT_CURVES, DEFAULT_LEVELS } from './curves.js?v=6';
-import { algorithmMatch, downscale } from './match.js?v=6';
-import { claudeMatch } from './api.js?v=6';
+import { Engine, DEFAULT_PARAMS } from './engine.js?v=11';
+import { CurvesWidget, buildLUT, DEFAULT_CURVES, DEFAULT_LEVELS } from './curves.js?v=11';
+import { algorithmMatch, downscale } from './match.js?v=11';
+import { claudeMatch } from './api.js?v=11';
 
 const $ = sel => document.querySelector(sel);
 const PREVIEW_MAX = 1600;

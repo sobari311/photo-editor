@@ -21,10 +21,12 @@
   html, body { height: 100dvh; }
   body {
     /* 하단 시트·탭바는 fixed라, 이 패딩이 사진 영역의 자리를 확보한다.
-       transition을 걸지 않는 이유: 캔버스 max-height는 즉시 바뀌는데 패딩만
-       천천히 따라가면 전환 중 사진이 시트에 겹친다. 즉시 반영이 안전하다. */
+       패딩과 캔버스 max-height를 같은 시간·같은 곡선으로 움직여야 전환 중에도
+       사진이 시트를 침범하지 않는다. 둘 중 하나만 전환하면 반드시 겹친다. */
     padding-bottom: calc(var(--sheet-real-h) + var(--tabbar-h) + var(--safe-b));
+    transition: padding-bottom var(--sheet-ease);
   }
+  :root { --sheet-ease: .24s cubic-bezier(.2, .8, .2, 1); }
 
   /* ── 상단바: 아이콘 위주로 압축, 나머지는 더보기 메뉴로 ── */
   #topbar { padding: 8px 12px; gap: 4px; }
@@ -66,7 +68,10 @@
   #preview-canvas {
     /* 퍼센트 높이는 부모가 auto라 안 먹으므로 뷰포트 기준으로 직접 계산 */
     max-height: calc(100dvh - var(--topbar-h) - var(--sheet-real-h) - var(--tabbar-h) - var(--safe-b) - 6px);
+    transition: max-height var(--sheet-ease);
   }
+  /* 자르기 중에는 좌표 계산이 얽히므로 전환하지 않는다 */
+  #preview-area.cropping #preview-canvas { transition: none; }
   /* 사진이 미리보기 영역을 거의 채우므로 글자가 사진 위에 얹힌다 — 배경을 깐다 */
   #status-bar {
     font-size: 10px; bottom: 4px; left: 6px;
@@ -87,14 +92,14 @@
 
   /* ── 사이드바 → 하단 시트 ── */
   #sidebar-resizer { display: none; }
-  body:not(.sheet-open) #sidebar { display: none; }
   #sidebar {
     position: fixed; z-index: 50;
     left: 0; right: 0;
     bottom: calc(var(--tabbar-h) + var(--safe-b));
     /* app.js가 인라인 width를 넣으므로 !important로 덮는다 */
     width: auto !important;
-    /* 컴팩트: 내용만큼. 확장: 화면의 68% */
+    /* 높이는 언제나 "내용만큼". 고정값을 쓰면 레벨 탭처럼 내용이 292px인데
+       552px를 잡아 260px가 빈칸으로 남는 문제가 생긴다. */
     height: auto;
     max-height: 72dvh;
     padding: 0 max(14px, env(safe-area-inset-left)) 10px;
@@ -103,8 +108,16 @@
     border-radius: 14px 14px 0 0;
     overscroll-behavior: contain;
     box-shadow: 0 -10px 30px rgba(0, 0, 0, .35);
+    /* 열고 닫을 때 아래에서 밀려 올라오도록. display:none은 전환이 안 되므로
+       transform + visibility로 감춘다(측정은 sheet-open 클래스로 판단). */
+    transform: translateY(0);
+    transition: transform .24s cubic-bezier(.2, .8, .2, 1);
   }
-  body.sheet-expanded #sidebar { height: 68dvh; }
+  body:not(.sheet-open) #sidebar {
+    transform: translateY(100%);
+    visibility: hidden;
+    transition: transform .24s cubic-bezier(.2, .8, .2, 1), visibility 0s .24s;
+  }
   #sheet-handle {
     display: block; position: sticky; top: 0; z-index: 2;
     width: 100%; padding: 10px 0 8px; margin-bottom: 2px;
@@ -126,30 +139,30 @@
   #sidebar .sb-group summary::before { display: none; }
   #sidebar .sb-group summary .mini-reset { pointer-events: auto; }
   .slider-row label { width: 66px; }
-  /* 곡선·히스토그램은 손가락으로 쓰려면 커야 한다 */
-  #curves-canvas { height: 260px; }
-  #histogram { height: 84px; }
+  /* 손가락으로 쓸 만하되 사진을 밀어내지 않는 크기. 더 정밀하게 만질 때는
+     손잡이를 위로 끌어 시트를 키우면 된다. */
+  #curves-canvas { height: 200px; }
+  #histogram { height: 76px; }
 
   /* ── 컴팩트 시트: 슬라이더 하나 + 항목 칩 ──
      슬라이더를 전부 쌓으면 시트가 화면의 40%를 먹어 "사진을 보며 조정"이
      불가능해진다. 한 번에 하나만 띄우고 나머지는 칩으로 고른다.
-     손잡이를 위로 끌면(sheet-expanded) 그룹 전체가 펼쳐진다. */
-  body.sheet-open:not(.sheet-expanded) #sidebar .slider-row { display: none; }
-  body.sheet-open:not(.sheet-expanded) #sidebar .slider-row.param-active {
+     chip-mode는 mobile.js가 붙인다(칩이 있는 그룹 & 접힌 상태).
+     레벨·곡선·프리셋에는 붙지 않으므로 내용이 그대로 다 보인다. */
+  body.chip-mode #sidebar .slider-row { display: none; }
+  body.chip-mode #sidebar .slider-row.param-active {
     display: flex; padding: 4px 0 2px;
   }
-  body.sheet-open:not(.sheet-expanded) #sidebar .slider-row.param-active label {
+  body.chip-mode #sidebar .slider-row.param-active label {
     width: auto; min-width: 58px; font-size: 13px; color: var(--text);
   }
-  body.sheet-open:not(.sheet-expanded) #sidebar .slider-row.param-active .val {
+  body.chip-mode #sidebar .slider-row.param-active .val {
     width: 40px; font-size: 14px; font-weight: 600;
   }
   /* 그룹 이름은 탭바가 이미 보여주므로 숨긴다. 초기화 버튼이 있는 그룹만 남긴다 */
-  body.sheet-open:not(.sheet-expanded) #sidebar .sb-group summary:not(:has(.mini-reset)) {
-    display: none;
-  }
-  body.sheet-open:not(.sheet-expanded) #sidebar .sb-group summary { padding: 2px 0 4px; }
-  body.sheet-open:not(.sheet-expanded) #param-chips { display: flex; }
+  body.chip-mode #sidebar .sb-group summary:not(:has(.mini-reset)) { display: none; }
+  body.chip-mode #sidebar .sb-group summary { padding: 2px 0 4px; }
+  body.chip-mode #param-chips { display: flex; }
 
   #param-chips {
     gap: 6px; overflow-x: auto; overflow-y: hidden;
@@ -242,5 +255,108 @@
   .modal-box {
     width: min(440px, calc(100vw - 24px));
     max-height: 86dvh; overflow-y: auto;
+  }
+}
+
+/* ──────────────────────────────────────────────────────────────
+   가로 화면 — 편집 도구를 통째로 오른쪽 패널로
+
+   가로에서는 세로 공간이 390px 남짓이다. 상단바(48) + 시트 + 탭바(50)를
+   세로로 쌓으면 사진에 남는 높이가 172px, 곡선 탭에서는 21px까지 줄어든다.
+   전부 오른쪽 한 열로 몰면 사진이 화면 높이를 온전히 쓴다(면적 약 4배).
+   ────────────────────────────────────────────────────────────── */
+
+@media (max-height: 520px) and (orientation: landscape) {
+  :root { --panel-w: 320px; }
+
+  body {
+    padding-bottom: 0;
+    padding-right: calc(var(--panel-w) + env(safe-area-inset-right));
+    transition: none;
+  }
+
+  /* 상단바도 패널 안으로 — 390px 높이에서 48px는 12%나 된다 */
+  #topbar {
+    position: fixed; z-index: 80;
+    top: 0; right: 0; left: auto;
+    width: calc(var(--panel-w) + env(safe-area-inset-right));
+    padding: 6px 10px;
+    padding-right: max(10px, env(safe-area-inset-right));
+    border-bottom: 1px solid var(--border);
+    border-left: 1px solid var(--border);
+  }
+  .brand { display: none; }
+  .topbar-actions { width: 100%; justify-content: space-between; gap: 3px; }
+  #more-menu { top: calc(var(--topbar-h) + 4px); }
+
+  /* 탭바: 패널 상단, 상단바 바로 아래 */
+  #mobile-tabs {
+    top: var(--topbar-h); bottom: auto; left: auto; right: 0;
+    width: calc(var(--panel-w) + env(safe-area-inset-right));
+    height: 42px; padding: 0 6px;
+    border-top: none;
+    border-bottom: 1px solid var(--border);
+    border-left: 1px solid var(--border);
+  }
+  .mtab { border-top: none; border-bottom: 2px solid transparent; }
+  .mtab.active { border-bottom-color: var(--accent); }
+  .mtab.accent.active { border-bottom-color: var(--accent2); }
+
+  /* 시트 → 패널 나머지 전부. 세로 여유가 있으니 그룹 전체를 펼쳐 보여준다 */
+  #sidebar {
+    top: calc(var(--topbar-h) + 42px); bottom: 0; left: auto; right: 0;
+    width: calc(var(--panel-w) + env(safe-area-inset-right)) !important;
+    height: auto !important; max-height: none;
+    padding: 8px max(12px, env(safe-area-inset-right)) 12px 12px;
+    border-top: none;
+    border-left: 1px solid var(--border);
+    border-radius: 0;
+    box-shadow: none;
+    transform: none !important;
+    visibility: visible !important;
+    transition: none;
+  }
+  #sheet-handle { display: none; }  /* 높이를 끌어 조절할 이유가 없다 */
+
+  /* 사진은 화면 높이를 전부 쓴다 */
+  #preview-canvas {
+    max-height: calc(100dvh - 8px);
+    transition: none;
+  }
+  #status-bar { bottom: 6px; left: max(8px, env(safe-area-inset-left)); }
+
+  /* 레퍼런스 매칭은 사진 영역만 덮는다(패널은 그대로 보이게) */
+  #reference-panel {
+    inset: 0 calc(var(--panel-w) + env(safe-area-inset-right)) 0 0;
+    padding-top: 14px;
+  }
+
+  /* 자르기: 패널은 유지하고 사진 영역 안에서만 툴바를 띄운다 */
+  body:has(#preview-area.cropping) { padding-bottom: 0; }
+  body:has(#preview-area.cropping) #sidebar,
+  body:has(#preview-area.cropping) #mobile-tabs { display: none; }
+  body:has(#preview-area.cropping) { padding-right: 0; }
+  body:has(#preview-area.cropping) #topbar {
+    position: static; width: auto; border-left: none;
+  }
+  /* 가로에서는 폭이 남으므로 각도 슬라이더와 버튼을 한 줄로 합친다.
+     세로용 2행 구성(108px)을 그대로 쓰면 사진 높이가 230px까지 줄어든다. */
+  #crop-toolbar {
+    width: min(800px, calc(100% - 24px));
+    left: 50%; transform: translateX(-50%);
+    flex-direction: row; align-items: center; gap: 10px;
+    padding: 8px 12px calc(8px + var(--safe-b));
+    border-radius: 12px 12px 0 0;
+  }
+  #crop-straighten {
+    flex: 1 1 180px; min-width: 120px;
+    border-bottom: none; padding: 0;
+  }
+  .crop-btn-row { flex: 0 0 auto; flex-wrap: nowrap; }
+  .crop-btn-row .spacer { display: none; }
+  #crop-ratio { flex: 0 0 auto; }
+  #preview-area.cropping { padding-bottom: 68px; }
+  #preview-area.cropping #preview-canvas {
+    max-height: calc(100dvh - var(--topbar-h) - 76px);
   }
 }

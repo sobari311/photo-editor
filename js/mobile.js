@@ -22,9 +22,14 @@ const groups = [...document.querySelectorAll('#sidebar .sb-group[data-tab]')];
 const tabs = [...tabbar.querySelectorAll('.mtab')];
 const chipbar = $('#param-chips');
 
-// 히스토그램·곡선은 위젯이 커서 컴팩트 시트로 줄일 수 없다.
-// 프리셋은 목록이 짧아 내용만큼만 차지하게 둔다(손잡이로 넓힐 수 있음).
-const WIDGET_TABS = new Set(['levels', 'curves']);
+// 가로에서는 편집 도구가 오른쪽 패널로 옮겨간다 (mobile.css의 조건과 동일)
+const LANDSCAPE_MQ = '(max-height: 520px) and (orientation: landscape)';
+const lsMq = window.matchMedia(LANDSCAPE_MQ);
+const isLandscape = () => lsMq.matches;
+
+// 슬라이더가 여러 개라 "하나씩 + 칩"으로 줄일 수 있는 그룹.
+// 레벨·곡선·프리셋은 위젯이라 내용을 그대로 보여준다(높이는 내용만큼).
+const CHIP_TABS = new Set(['light', 'color', 'detail', 'tilt']);
 
 let activeTab = null;
 let lastEditTab = null; // 매칭을 닫았을 때 돌아갈 편집 탭
@@ -58,13 +63,25 @@ new ResizeObserver(() => { measureSheet(); rerender(); }).observe(sidebar);
 function setSheet(open, expanded = false) {
   body.classList.toggle('sheet-open', open);
   body.classList.toggle('sheet-expanded', open && expanded);
+  // 칩 모드 = 칩이 있는 그룹을 접힌 상태로 보고 있을 때. CSS가 이 클래스로
+  // 슬라이더 하나만 남긴다. 레벨·곡선·프리셋에는 절대 붙지 않는다.
+  // open 여부와 무관하게 유지한다 — 닫을 때 풀어버리면 숨어 있는 시트가
+  // 슬라이더 전체 높이로 부풀었다가 다시 열릴 때 깜빡인다.
+  body.classList.toggle('chip-mode', !expanded && CHIP_TABS.has(activeTab));
   if (open) openedOnce = true;
   measureSheet();
   rerender();
-  setTimeout(() => { measureSheet(); rerender(); }, 260);
+  // 전환이 끝난 뒤 최종 크기로 한 번 더 (틸트 오버레이 좌표 보정)
+  setTimeout(() => { measureSheet(); rerender(); }, 280);
 }
 
 function closeSheet() { setSheet(false); }
+
+// 가로에서는 패널에 세로 여유가 있으니 그룹 전체를 펼쳐 보여준다.
+// 세로에서는 칩이 있는 그룹만 접어 사진 자리를 확보한다.
+function defaultExpanded(tab) {
+  return isLandscape() || !CHIP_TABS.has(tab);
+}
 
 // ---------------- 탭 ----------------
 function isRefOpen() { return !refPanel.classList.contains('hidden'); }
@@ -153,8 +170,8 @@ function selectTab(tab) {
     return;
   }
   setRefOpen(false);
-  // 같은 탭을 다시 누르면 시트를 접는다
-  if (tab === activeTab && body.classList.contains('sheet-open')) {
+  // 같은 탭을 다시 누르면 시트를 접는다 (가로에서는 패널이 고정이라 접지 않는다)
+  if (tab === activeTab && body.classList.contains('sheet-open') && !isLandscape()) {
     closeSheet();
     syncTabs();
     return;
@@ -166,11 +183,9 @@ function selectTab(tab) {
     g.classList.toggle('tab-active', on);
     if (on) g.open = true; // 접힌 그룹을 골랐을 때 내용이 보이도록
   });
-  // 슬라이더 그룹은 컴팩트(하나씩), 위젯 그룹은 처음부터 넓게
-  const widget = WIDGET_TABS.has(tab);
-  if (widget) chipbar.innerHTML = '';
-  else buildChips(tab);
-  setSheet(true, widget);
+  if (CHIP_TABS.has(tab)) buildChips(tab);
+  else chipbar.innerHTML = '';
+  setSheet(true, defaultExpanded(tab));
   measureSheet(); // 칩·슬라이더가 바뀌어 높이가 달라졌을 수 있다
   syncTabs();
 }
@@ -182,11 +197,13 @@ tabs.forEach(t => t.addEventListener('click', () => selectTab(t.dataset.tab)));
 {
   const handle = $('#sheet-handle');
   let drag = null;
-  const expandable = () => !WIDGET_TABS.has(activeTab);
+  // 접었다 폈다가 의미 있는 건 칩이 있는 그룹뿐 (가로에서는 손잡이 자체를 숨긴다)
+  const expandable = () => CHIP_TABS.has(activeTab) && !isLandscape();
 
   handle.addEventListener('pointerdown', e => {
     drag = { y: e.clientY, moved: false };
-    handle.setPointerCapture(e.pointerId);
+    // 캡처에 실패해도 드래그 자체는 동작해야 한다
+    try { handle.setPointerCapture(e.pointerId); } catch { /* 무시 */ }
   });
   handle.addEventListener('pointermove', e => {
     if (!drag) return;
@@ -278,10 +295,12 @@ $('#ref-dropzone').addEventListener('click', e => {
 });
 
 // ---------------- 이미지 로드 여부에 따른 활성화 ----------------
-// app.js는 이미지가 열리면 #btn-save의 disabled를 푼다. 그것을 신호로 삼는다.
+// #btn-save의 disabled 변화를 "확인해 볼 시점"의 신호로만 쓰고, 판단은 실제
+// 이미지 유무로 한다. 저장 중에는 app.js가 이 버튼을 잠깐 비활성화하는데,
+// 그걸 "사진 없음"으로 읽으면 저장할 때마다 시트가 닫히고 탭이 초기화된다.
 const btnSave = $('#btn-save');
 function syncEnabled() {
-  const ready = !btnSave.disabled;
+  const ready = !!window.__app?.state?.original;
   tabs.forEach(t => { t.disabled = !ready; });
   if (!ready) {
     closeSheet();
@@ -302,14 +321,22 @@ function applyMode() {
     // 데스크톱 레이아웃에서는 시트/탭 상태가 의미 없으므로 되돌린다
     closeSheet();
     groups.forEach(g => g.classList.remove('tab-active'));
+    body.classList.remove('chip-mode');
     activeTab = null;
     closeMenu();
+  } else if (!btnSave.disabled) {
+    // 세로↔가로 전환 시 펼침 규칙(defaultExpanded)이 달라지므로 현재 탭을 다시
+    // 적용한다. 가로에서는 패널이 늘 보이므로 고른 탭이 없으면 하나 띄운다.
+    const tab = activeTab || lastEditTab || (isLandscape() ? 'light' : null);
+    if (tab) { activeTab = null; selectTab(tab); }
   }
   syncEnabled();
+  measureSheet();
   rerender();
 }
 
 mq.addEventListener('change', applyMode);
+lsMq.addEventListener('change', applyMode);
 // 방향 전환·주소창 높이 변화로 캔버스 크기가 바뀌면 시트 높이와 오버레이를 다시 맞춘다
 window.addEventListener('resize', () => { measureSheet(); rerender(); });
 
