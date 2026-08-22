@@ -2,8 +2,8 @@
 // 색 통계(밝기, 대비, 채도, 색온도 기울기, 톤 분포)를 비교해
 // 기능 1의 슬라이더 값 조합을 탐색한다. GPU 엔진으로 실제 렌더링하며 피드백 보정.
 
-import { Engine, DEFAULT_PARAMS } from './engine.js?v=12';
-import { buildLUT, DEFAULT_CURVES, DEFAULT_LEVELS } from './curves.js?v=12';
+import { Engine, DEFAULT_PARAMS } from './engine.js?v=13';
+import { buildLUT, DEFAULT_CURVES, DEFAULT_LEVELS } from './curves.js?v=13';
 
 const STAT_SIZE = 220; // 통계용 축소 크기
 

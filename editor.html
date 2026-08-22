@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Photo Editor</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><circle cx='12' cy='12' r='9.25' fill='none' stroke='%236e9bff' stroke-width='1.9'/><path d='M12 2.75V12l8 4.6M12 12l-8 4.6' fill='none' stroke='%236e9bff' stroke-width='1.9' stroke-linecap='round'/></svg>">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'><rect x='3' y='7' width='13' height='13' rx='3' stroke='%236e9bff' stroke-opacity='.45' stroke-width='2'/><rect x='8' y='4' width='13' height='13' rx='3' stroke='%236e9bff' stroke-width='2.1'/></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&display=swap">
@@ -12,16 +12,17 @@
 <!-- ?v= 는 캐시 무력화용. 배포 때 CSS/JS를 고쳤다면 이 숫자를 올릴 것 —
      모바일 사파리는 캐시가 매우 강해 올리지 않으면 옛 파일이 그대로 쓰인다.
      js/app.js가 import하는 engine/curves/match/api도 같은 값을 붙여야 한다. -->
-<link rel="stylesheet" href="css/style.css?v=12">
-<link rel="stylesheet" href="css/mobile.css?v=12">
+<link rel="stylesheet" href="css/style.css?v=13">
+<link rel="stylesheet" href="css/mobile.css?v=13">
 </head>
 <body>
 <header id="topbar">
   <a class="brand" href="index.html" title="소개 페이지로">
+    <!-- 겹친 두 장 = 레퍼런스의 무드를 내 사진으로 옮긴다는 이 앱의 정체성.
+         뒷장(원본)은 흐리게, 앞장(결과)은 진하게 두어 방향을 읽히게 했다. -->
     <svg class="brand-mark" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <circle cx="12" cy="12" r="9.25" stroke="currentColor" stroke-width="1.5"/>
-      <path d="M12 2.75 12 12l8 4.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-      <path d="M12 12 4 16.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+      <rect x="3" y="7" width="13" height="13" rx="3" stroke="currentColor" stroke-width="1.6" opacity=".45"/>
+      <rect x="8" y="4" width="13" height="13" rx="3" stroke="currentColor" stroke-width="1.7"/>
     </svg>
     <span>Photo Editor</span>
   </a>
@@ -151,10 +152,8 @@
       <div id="ref-placeholder">
         <p class="hint-desktop">레퍼런스 이미지를<br>드래그 / 붙여넣기(Ctrl+V) /<br><span class="link" id="ref-browse">파일 선택</span></p>
         <p class="hint-mobile">따라가고 싶은 이미지를 넣어주세요</p>
-        <!-- 모바일: Ctrl+V가 없으므로 붙여넣기를 버튼으로 제공 -->
         <div class="ref-mobile-actions">
           <button id="ref-pick" class="btn primary">사진 선택</button>
-          <button id="ref-paste" class="btn">붙여넣기</button>
         </div>
       </div>
       <button id="ref-clear" class="btn icon hidden" title="레퍼런스 제거">✕</button>
@@ -279,7 +278,7 @@
 <input type="file" id="file-input" accept="image/*" class="hidden">
 <input type="file" id="ref-file-input" accept="image/*" class="hidden">
 
-<script type="module" src="js/app.js?v=12"></script>
-<script type="module" src="js/mobile.js?v=12"></script>
+<script type="module" src="js/app.js?v=13"></script>
+<script type="module" src="js/mobile.js?v=13"></script>
 </body>
 </html>
