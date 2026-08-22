@@ -12,8 +12,8 @@
 <!-- ?v= 는 캐시 무력화용. 배포 때 CSS/JS를 고쳤다면 이 숫자를 올릴 것 —
      모바일 사파리는 캐시가 매우 강해 올리지 않으면 옛 파일이 그대로 쓰인다.
      js/app.js가 import하는 engine/curves/match/api도 같은 값을 붙여야 한다. -->
-<link rel="stylesheet" href="css/style.css?v=16">
-<link rel="stylesheet" href="css/mobile.css?v=16">
+<link rel="stylesheet" href="css/style.css?v=19">
+<link rel="stylesheet" href="css/mobile.css?v=19">
 </head>
 <body>
 <header id="topbar">
@@ -202,6 +202,19 @@
       </div>
       <div id="sliders-tilt"></div>
     </details>
+    <details class="sb-group" data-tab="selective">
+      <summary>셀렉티브 컬러 <button class="mini-reset" id="sel-reset">초기화</button></summary>
+      <div id="sel-swatches">
+        <button id="sel-pick" class="btn icon" title="사진에서 색 찍기" aria-pressed="false">
+          <svg viewBox="0 0 18 18" fill="none" aria-hidden="true" width="14" height="14">
+            <path d="M11.6 2.6a1.9 1.9 0 0 1 2.7 2.7l-1.1 1.1-2.7-2.7zM9.8 4.4l3.8 3.8-6.2 6.2-3.8.6.6-3.8z"
+                  stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/>
+          </svg>
+        </button>
+        <!-- 6색 스와치는 js/app.js가 SEL_BANDS로 채운다 -->
+      </div>
+      <div id="sliders-selective"></div>
+    </details>
     <details class="sb-group" data-tab="mask">
       <summary>마스크 <button class="mini-reset" id="mask-reset">초기화</button></summary>
       <div class="seg small tilt-seg" id="mask-shape">
@@ -253,6 +266,7 @@
     <button class="mtab" data-tab="color">색</button>
     <button class="mtab" data-tab="levels">레벨</button>
     <button class="mtab" data-tab="curves">곡선</button>
+    <button class="mtab" data-tab="selective">색상</button>
     <button class="mtab" data-tab="mask">마스크</button>
     <button class="mtab" data-tab="detail">디테일</button>
     <button class="mtab" data-tab="tilt">틸트</button>
@@ -298,7 +312,7 @@
 <input type="file" id="file-input" accept="image/*" class="hidden">
 <input type="file" id="ref-file-input" accept="image/*" class="hidden">
 
-<script type="module" src="js/app.js?v=16"></script>
-<script type="module" src="js/mobile.js?v=16"></script>
+<script type="module" src="js/app.js?v=19"></script>
+<script type="module" src="js/mobile.js?v=19"></script>
 </body>
 </html>

@@ -29,7 +29,7 @@ const isLandscape = () => lsMq.matches;
 
 // 슬라이더가 여러 개라 "하나씩 + 칩"으로 줄일 수 있는 그룹.
 // 레벨·곡선·프리셋은 위젯이라 내용을 그대로 보여준다(높이는 내용만큼).
-const CHIP_TABS = new Set(['light', 'color', 'detail', 'tilt', 'mask']);
+const CHIP_TABS = new Set(['light', 'color', 'detail', 'tilt', 'mask', 'selective']);
 
 let activeTab = null;
 let lastEditTab = null; // 매칭을 닫았을 때 돌아갈 편집 탭
@@ -104,8 +104,23 @@ let activeParam = null;
 
 function rowFor(key) { return $(`#sidebar .slider-row[data-key="${key}"]`); }
 
+// 셀렉티브 컬러는 고르지 않은 색의 슬라이더가 숨어 있으므로 칩에서도 뺀다
+function visibleRows(group) {
+  return [...group.querySelectorAll('.slider-row[data-key]')]
+    .filter(r => !r.classList.contains('band-hidden'));
+}
+
 // 슬라이더 값이 바뀌면(드래그·실행취소·프리셋·매칭 후보 적용) 칩에도 반영한다
 function syncChips() {
+  // 셀렉티브 컬러에서 색을 바꾸면 보이는 슬라이더 자체가 달라진다 — 칩을 다시 만든다
+  if (activeTab && CHIP_TABS.has(activeTab)) {
+    const group = groups.find(g => g.dataset.tab === activeTab);
+    if (group) {
+      const want = visibleRows(group).map(r => r.dataset.key).join(',');
+      const have = [...chipbar.querySelectorAll('.chip')].map(c => c.dataset.key).join(',');
+      if (want && want !== have) { buildChips(activeTab); return; }
+    }
+  }
   chipbar.querySelectorAll('.chip').forEach(chip => {
     const row = rowFor(chip.dataset.key);
     if (!row) return;
@@ -133,7 +148,7 @@ function selectParam(key, scroll = true) {
 function buildChips(tab) {
   chipbar.innerHTML = '';
   const group = groups.find(g => g.dataset.tab === tab);
-  const rows = group ? [...group.querySelectorAll('.slider-row[data-key]')] : [];
+  const rows = group ? visibleRows(group) : [];
   rows.forEach(row => {
     const chip = document.createElement('button');
     chip.className = 'chip';

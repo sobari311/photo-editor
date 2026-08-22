@@ -51,6 +51,10 @@ uniform float u_mHighlights;
 uniform float u_mShadows;
 uniform float u_mSaturation;
 uniform float u_mTemperature;
+// 셀렉티브 컬러 (6색 HSL) — 밴드마다 (색조 이동, 채도, 휘도)
+uniform vec3 u_sel[6];
+uniform float u_selRange;   // 0..1, 밴드 폭
+uniform float u_selOn;      // 전부 0이면 건너뛴다
 
 float lum(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
 
@@ -87,6 +91,45 @@ vec3 gradeColor(vec3 c) {
 }
 
 vec3 adjust(vec2 uv) { return gradeColor(texture2D(u_image, uv).rgb); }
+
+vec3 rgb2hsv(vec3 c) {
+  vec4 K = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
+  vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g));
+  vec4 q = mix(vec4(p.xyw, c.r), vec4(c.r, p.yzx), step(p.x, c.r));
+  float d = q.x - min(q.w, q.y);
+  return vec3(abs(q.z + (q.w - q.y) / (6.0 * d + 1e-10)), d / (q.x + 1e-10), q.x);
+}
+
+vec3 hsv2rgb(vec3 c) {
+  vec4 K = vec4(1.0, 2.0 / 3.0, 1.0 / 3.0, 3.0);
+  vec3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www);
+  return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);
+}
+
+// 색상별 조정 — 밴드 중심은 60°씩: 빨강·노랑·초록·청록·파랑·자홍.
+// 인접 밴드가 겹쳐 부드럽게 이어지도록 가중치를 그대로 더한다.
+vec3 applySelective(vec3 c) {
+  if (u_selOn < 0.5) return c;
+  vec3 hsv = rgb2hsv(clamp(c, 0.0, 1.0));
+  // 무채색은 색상이 정의되지 않으므로 건드리지 않는다 (회색이 물드는 것 방지)
+  float gate = smoothstep(0.04, 0.18, hsv.y);
+  if (gate < 0.001) return c;
+
+  float halfW = mix(0.055, 0.20, u_selRange);
+  float dH = 0.0, dS = 0.0, dL = 0.0;
+  for (int i = 0; i < 6; i++) {
+    float d = abs(hsv.x - float(i) / 6.0);
+    d = min(d, 1.0 - d);                    // 색상환은 순환한다
+    float w = (1.0 - smoothstep(halfW * 0.35, halfW, d)) * gate;
+    dH += u_sel[i].x * w;
+    dS += u_sel[i].y * w;
+    dL += u_sel[i].z * w;
+  }
+  hsv.x = fract(hsv.x + dH);
+  hsv.y = clamp(hsv.y * (1.0 + dS), 0.0, 1.0);
+  hsv.z = clamp(hsv.z * (1.0 + dL * 0.7), 0.0, 1.0);
+  return hsv2rgb(hsv);
+}
 
 // 마스크 세기 (0 = 영향 없음, 1 = 완전 적용). 좌표는 전부 화면 기준(위=0).
 float maskWeight(vec2 uv) {
@@ -187,7 +230,8 @@ void main() {
     }
   }
   c = clamp(c, 0.0, 1.0);
-  // 부분 보정 마스크
+  // 색상별 조정 (전역) → 부분 보정 마스크 (국소) 순서
+  c = applySelective(c);
   c = applyMask(c, v_uv);
   // 비네트
   if (u_vignette > 0.001) {
@@ -202,6 +246,16 @@ void main() {
   gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
 }`;
 
+// 셀렉티브 컬러 밴드 — 색상환 60°씩. 순서가 셰이더의 float(i)/6.0과 일치해야 한다.
+export const SEL_BANDS = Object.freeze([
+  { name: '빨강', css: '#ff3b30' },
+  { name: '노랑', css: '#ffd60a' },
+  { name: '초록', css: '#34c759' },
+  { name: '청록', css: '#40e0d0' },
+  { name: '파랑', css: '#3b6dff' },
+  { name: '자홍', css: '#ff2d9b' },
+]);
+
 export const DEFAULT_PARAMS = Object.freeze({
   exposure: 0, brightness: 0, contrast: 0, highlights: 0, shadows: 0, brilliance: 0,
   temperature: 0, tint: 0, saturation: 0,
@@ -212,10 +266,19 @@ export const DEFAULT_PARAMS = Object.freeze({
   maskType: 0, maskPosX: 50, maskPos: 50, maskAngle: 0, maskSize: 40, maskFeather: 50, maskInvert: 0,
   maskExposure: 0, maskContrast: 0, maskHighlights: 0, maskShadows: 0,
   maskSaturation: 0, maskTemperature: 0,
+  // 셀렉티브 컬러: 6색 × (색조·채도·휘도) + 공통 범위
+  ...Object.fromEntries(SEL_BANDS.flatMap((_, i) =>
+    [[`sel${i}Hue`, 0], [`sel${i}Sat`, 0], [`sel${i}Lum`, 0]])),
+  selRange: 50,
 });
 
 // 마스크 파라미터는 레퍼런스 매칭이 건드리지 않는다 — 매칭은 "전역 슬라이더 조합으로
 // 재현 가능한 결과"만 내야 하므로, 후보 적용 시에도 사용자의 마스크는 보존한다.
+export const SELECTIVE_KEYS = Object.freeze([
+  ...SEL_BANDS.flatMap((_, i) => [`sel${i}Hue`, `sel${i}Sat`, `sel${i}Lum`]),
+  'selRange',
+]);
+
 export const MASK_KEYS = Object.freeze([
   'maskType', 'maskPosX', 'maskPos', 'maskAngle', 'maskSize', 'maskFeather', 'maskInvert',
   'maskExposure', 'maskContrast', 'maskHighlights', 'maskShadows',
@@ -272,6 +335,7 @@ export class Engine {
     // 컨텍스트 복구 시 다시 올려야 하므로 마지막 입력을 들고 있는다
     this._source = null;
     this._lut = identityLUT();
+    this._sel = new Float32Array(SEL_BANDS.length * 3);
     this.params = { ...DEFAULT_PARAMS };
     this.width = 0;
     this.height = 0;
@@ -326,6 +390,7 @@ export class Engine {
 
     this.u = {};
     for (const name of ['u_image', 'u_lut', 'u_texel', 'u_bypass', 'u_aspect',
+      'u_sel[0]', 'u_selRange', 'u_selOn',
       ...Object.keys(SCALE).map(uniformFor)]) {
       this.u[name] = gl.getUniformLocation(prog, name);
     }
@@ -390,6 +455,20 @@ export class Engine {
     for (const k of Object.keys(SCALE)) {
       gl.uniform1f(this.u[uniformFor(k)], SCALE[k](this.params[k] ?? 0));
     }
+    // 셀렉티브 컬러는 배열 유니폼이라 따로 채운다
+    let selOn = 0;
+    for (let i = 0; i < SEL_BANDS.length; i++) {
+      const h = (this.params[`sel${i}Hue`] ?? 0) / 100;
+      const s = (this.params[`sel${i}Sat`] ?? 0) / 100;
+      const l = (this.params[`sel${i}Lum`] ?? 0) / 100;
+      this._sel[i * 3] = h * (30 / 360);  // ±30° 까지 이동
+      this._sel[i * 3 + 1] = s;
+      this._sel[i * 3 + 2] = l;
+      if (h || s || l) selOn = 1;
+    }
+    gl.uniform3fv(this.u['u_sel[0]'], this._sel);
+    gl.uniform1f(this.u.u_selOn, selOn);
+    gl.uniform1f(this.u.u_selRange, (this.params.selRange ?? 50) / 100);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 }

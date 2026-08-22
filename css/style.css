@@ -160,6 +160,27 @@ body {
 .mask-row { margin: 6px 0 8px; }
 .mask-row .btn { flex: 1; }
 
+/* 셀렉티브 컬러 스와치 */
+#sel-swatches { display: flex; align-items: center; gap: 6px; margin: 4px 0 10px; flex-wrap: wrap; }
+#sel-pick { flex: 0 0 auto; }
+#sel-pick.active-toggle { background: var(--accent2); border-color: var(--accent2); color: #10131a; }
+.sel-sw {
+  flex: 0 0 auto; width: 26px; height: 26px; border-radius: 50%;
+  background: var(--sw); border: 2px solid transparent;
+  box-shadow: 0 0 0 1px var(--border); cursor: pointer; padding: 0;
+  position: relative;
+}
+.sel-sw.active { border-color: var(--text); box-shadow: 0 0 0 1px var(--text); }
+/* 값이 들어간 색은 점으로 표시 — 어느 색을 건드렸는지 한눈에 */
+.sel-sw.touched::after {
+  content: ""; position: absolute; right: -1px; bottom: -1px;
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--accent); border: 1.5px solid var(--bg2);
+}
+/* 지금 고른 색의 슬라이더만 보여준다 */
+.slider-row.band-hidden { display: none !important; }
+#canvas-wrap.pick-target { cursor: copy; }
+
 /* 삼분할 격자 오버레이 — 캔버스 영역을 덮되 클릭 통과 */
 #grid-overlay { position: absolute; inset: 0; z-index: 6; pointer-events: none; }
 #grid-overlay span { position: absolute; background: rgba(255,255,255,.4); box-shadow: 0 0 1px rgba(0,0,0,.5); }

@@ -1,9 +1,9 @@
 // 메인 앱: UI 연결, 상태/히스토리, 자르기·회전, 프리셋, 저장, 레퍼런스 매칭
 
-import { Engine, DEFAULT_PARAMS, MASK_KEYS } from './engine.js?v=16';
-import { CurvesWidget, buildLUT, DEFAULT_CURVES, DEFAULT_LEVELS } from './curves.js?v=16';
-import { algorithmMatch, downscale } from './match.js?v=16';
-import { claudeMatch } from './api.js?v=16';
+import { Engine, DEFAULT_PARAMS, MASK_KEYS, SELECTIVE_KEYS, SEL_BANDS } from './engine.js?v=19';
+import { CurvesWidget, buildLUT, DEFAULT_CURVES, DEFAULT_LEVELS } from './curves.js?v=19';
+import { algorithmMatch, downscale } from './match.js?v=19';
+import { claudeMatch } from './api.js?v=19';
 
 const $ = sel => document.querySelector(sel);
 const PREVIEW_MAX = 1600;
@@ -191,6 +191,67 @@ function setMaskPosFromClient(clientX, clientY) {
   requestRender();
 }
 
+// ---------------- 셀렉티브 컬러 ----------------
+function buildSwatches() {
+  const wrap = $('#sel-swatches');
+  SEL_BANDS.forEach((b, i) => {
+    const el = document.createElement('button');
+    el.className = 'sel-sw';
+    el.dataset.band = i;
+    el.style.setProperty('--sw', b.css);
+    el.setAttribute('aria-label', b.name);
+    el.title = b.name;
+    el.addEventListener('click', () => { selBand = i; syncSelectiveUI(); });
+    wrap.appendChild(el);
+  });
+}
+
+function syncSelectiveUI() {
+  document.querySelectorAll('#sliders-selective .slider-row[data-band]').forEach(r => {
+    r.classList.toggle('band-hidden', Number(r.dataset.band) !== selBand);
+  });
+  document.querySelectorAll('#sel-swatches .sel-sw').forEach(el => {
+    const i = Number(el.dataset.band);
+    el.classList.toggle('active', i === selBand);
+    // 값이 들어간 색을 표시해 어디를 건드렸는지 보이게 한다
+    el.classList.toggle('touched',
+      ['Hue', 'Sat', 'Lum'].some(k => Number(state.params[`sel${i}${k}`]) !== 0));
+  });
+}
+
+// 사진에서 색을 찍어 가장 가까운 밴드를 고른다
+function pickBandFromClient(clientX, clientY) {
+  const cv = $('#preview-canvas');
+  const r = cv.getBoundingClientRect();
+  const px = Math.round((clientX - r.left) / r.width * cv.width);
+  const py = Math.round((clientY - r.top) / r.height * cv.height);
+  const s = document.createElement('canvas');
+  s.width = 1; s.height = 1;
+  const sc = s.getContext('2d', { willReadFrequently: true });
+  sc.drawImage(cv, Math.max(0, px), Math.max(0, py), 1, 1, 0, 0, 1, 1);
+  const [R, G, B] = sc.getImageData(0, 0, 1, 1).data;
+
+  // RGB → 색상(0..1)
+  const mx = Math.max(R, G, B), mn = Math.min(R, G, B), d = mx - mn;
+  if (d < 8) {   // 거의 무채색이면 고를 색이 없다
+    $('#match-status').textContent = '';
+    return null;
+  }
+  let h;
+  if (mx === R) h = ((G - B) / d) % 6;
+  else if (mx === G) h = (B - R) / d + 2;
+  else h = (R - G) / d + 4;
+  h = (h / 6 + 1) % 1;
+  // 60°씩 놓인 6개 밴드 중 가장 가까운 것
+  let best = 0, bestD = 1;
+  for (let i = 0; i < SEL_BANDS.length; i++) {
+    let dd = Math.abs(h - i / 6);
+    dd = Math.min(dd, 1 - dd);
+    if (dd < bestD) { bestD = dd; best = i; }
+  }
+  return best;
+}
+
 // 마스크 모양에 따라 UI 활성 상태를 맞춘다
 function syncMaskShapeUI() {
   const type = Number(state.params.maskType);
@@ -353,7 +414,19 @@ const SLIDERS = {
     ['maskSaturation', '채도', -100, 100],
     ['maskTemperature', '색온도', -100, 100],
   ],
+  // 6색 × 3개. 다섯 번째 값은 밴드 번호 — 고른 색의 슬라이더만 보여주는 데 쓴다.
+  selective: [
+    ...SEL_BANDS.flatMap((_, i) => [
+      [`sel${i}Hue`, '색조', -100, 100, i],
+      [`sel${i}Sat`, '채도', -100, 100, i],
+      [`sel${i}Lum`, '휘도', -100, 100, i],
+    ]),
+    ['selRange', '범위', 0, 100],   // 밴드 폭 — 6색 공통
+  ],
 };
+
+// 지금 편집 중인 색 밴드. 히스토리에 남길 값이 아니라 화면 상태라서 params 밖에 둔다.
+let selBand = 0;
 
 const sliderInputs = {};
 
@@ -381,11 +454,12 @@ function bindDoubleTapReset(el, reset) {
 function buildSliders() {
   for (const [group, defs] of Object.entries(SLIDERS)) {
     const wrap = $('#sliders-' + group);
-    for (const [key, label, min, max] of defs) {
+    for (const [key, label, min, max, band] of defs) {
       const initial = DEFAULT_PARAMS[key] ?? 0;
       const row = document.createElement('div');
       row.className = 'slider-row';
       row.dataset.key = key;
+      if (band !== undefined) row.dataset.band = band;
       row.innerHTML = `
         <label title="두 번 누르면 초기화">${label}</label>
         <input type="range" min="${min}" max="${max}" value="${initial}" step="1">
@@ -467,6 +541,7 @@ function syncUIFromState() {
   }
   syncTiltShapeUI();
   syncMaskShapeUI();
+  syncSelectiveUI();
   for (const key of ['black', 'white', 'gamma']) {
     const s = sliderInputs['levels_' + key];
     if (s) { s.input.value = state.levels[key]; s.val.textContent = state.levels[key]; }
@@ -899,6 +974,14 @@ async function generateCandidates() {
   }
 }
 
+// 매칭은 "전역 슬라이더 조합으로 재현 가능한 결과"만 낸다. 사용자가 잡아둔
+// 마스크와 색상별 조정은 후보를 적용해도 그대로 남긴다 — 매칭으로 전체 톤을 잡고
+// 그 위에 부분 보정을 얹는 순서가 되도록.
+function keptByMatching() {
+  return Object.fromEntries(
+    [...MASK_KEYS, ...SELECTIVE_KEYS].map(k => [k, state.params[k]]));
+}
+
 function renderCandidates(candidates) {
   const wrap = $('#candidates');
   wrap.innerHTML = '';
@@ -906,9 +989,10 @@ function renderCandidates(candidates) {
   const thumbSource = downscale(previewSource, 420);
   thumbEngine.setImage(thumbSource);
   thumbEngine.setLUT(buildLUT(state.curves, state.levels));
+  const kept = keptByMatching();   // 썸네일도 실제 적용 결과와 같게 보이도록
 
   candidates.forEach((cand, i) => {
-    thumbEngine.setParams({ ...DEFAULT_PARAMS, ...cand.params });
+    thumbEngine.setParams({ ...DEFAULT_PARAMS, ...cand.params, ...kept });
     thumbEngine.render();
     const url = thumbEngine.canvas.toDataURL('image/jpeg', 0.85);
 
@@ -928,9 +1012,7 @@ function renderCandidates(candidates) {
       });
       el.classList.add('selected');
       el.setAttribute('aria-pressed', 'true');
-      // 매칭은 전역 톤만 다룬다 — 사용자가 잡아둔 마스크는 그대로 둔다
-      const keepMask = Object.fromEntries(MASK_KEYS.map(k => [k, state.params[k]]));
-      state.params = { ...DEFAULT_PARAMS, ...cand.params, ...keepMask };
+      state.params = { ...DEFAULT_PARAMS, ...cand.params, ...keptByMatching() };
       syncUIFromState();
       requestRender();
       pushHistory();
@@ -1059,16 +1141,51 @@ function init() {
     pushHistory();
   });
 
+  // 셀렉티브 컬러: 스와치 / 스포이드 / 초기화
+  buildSwatches();
+  $('#sel-pick').addEventListener('click', () => {
+    const on = !$('#sel-pick').classList.contains('active-toggle');
+    setPickMode(on);
+  });
+  // 슬라이더를 끄는 동안에도 '값이 들어간 색' 표시가 따라오게
+  $('#sliders-selective').addEventListener('input', syncSelectiveUI);
+  $('#sel-reset').addEventListener('click', () => {
+    for (const k of SELECTIVE_KEYS) state.params[k] = DEFAULT_PARAMS[k];
+    syncUIFromState();
+    requestRender();
+    pushHistory();
+  });
+
   // 미리보기 클릭/드래그로 위치 지정.
-  // 마스크가 켜져 있으면 마스크 중심을, 아니면 틸트 초점을 옮긴다.
+  // 스포이드가 켜져 있으면 색 찍기, 마스크가 켜져 있으면 마스크 중심, 아니면 틸트 초점.
   const canvasWrap = $('#canvas-wrap');
   let dragTarget = null;
+  let pickMode = false;
+  function setPickMode(on) {
+    pickMode = on;
+    $('#sel-pick').classList.toggle('active-toggle', on);
+    $('#sel-pick').setAttribute('aria-pressed', on ? 'true' : 'false');
+    canvasWrap.classList.toggle('pick-target', on);
+    $('#match-status').textContent = on ? '사진에서 조정할 색을 눌러주세요.' : '';
+  }
   const placeAt = (x, y) => {
     if (dragTarget === 'mask') setMaskPosFromClient(x, y);
     else if (dragTarget === 'tilt') setTiltFocusFromClient(x, y);
   };
   canvasWrap.addEventListener('pointerdown', e => {
     if (cropUI.active || !state.original) return;
+    if (pickMode) {
+      const band = pickBandFromClient(e.clientX, e.clientY);
+      setPickMode(false);
+      if (band === null) {
+        $('#match-status').textContent = '거의 무채색이라 고를 색이 없어요. 색이 뚜렷한 곳을 눌러주세요.';
+      } else {
+        selBand = band;
+        syncSelectiveUI();
+      }
+      e.preventDefault();
+      return;
+    }
     if (Number(state.params.maskType) > 0) dragTarget = 'mask';
     else if (Number(state.params.tiltAmount) > 0) dragTarget = 'tilt';
     else return;
